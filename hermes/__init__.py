@@ -132,10 +132,39 @@ def _tool(tool_name, args):
     return str(tool_name or ""), args
 
 
+def _workdir(args):
+    """The folder a terminal command runs in, when the call itself names one.
+
+    Hermes runs a command in `workdir` when the call carries it ("Absolute working directory for
+    this command only"), so then the gate can read the command's relative paths from that folder.
+    Only a full path the gate reads the same way counts: a drive path on Windows (C:\\...), a path
+    from / elsewhere. Without one the command runs wherever the session last was, which this hook
+    cannot see, so the notes folder stays the working folder and every relative path is still
+    read as a path inside the notes folder (the gate asks rather than guesses).
+    """
+    try:
+        value = args.get("workdir") if isinstance(args, dict) else None
+        # The path is used exactly as given or not at all: trimming it would name another folder.
+        if not isinstance(value, str) or not value or value != value.strip() or "\x00" in value:
+            return None
+        if sys.platform == "win32":
+            ok = (len(value) > 2 and value[0] in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                  and value[1] == ":" and value[2] in "\\/")
+        else:
+            ok = value.startswith("/")
+        return value if ok else None
+    except Exception:
+        return None
+
+
 def pre_tool_call(tool_name="", args=None, session_id="", **kwargs):
     try:
         name, tool_input = _tool(tool_name, args)
-        answer = run("action-gate.js", _payload("PreToolUse", session_id, tool_name=name, tool_input=tool_input))
+        fields = {"tool_name": name, "tool_input": tool_input}
+        workdir = _workdir(args) if tool_name == "terminal" else None
+        if workdir:
+            fields["cwd"] = workdir  # in place of the notes folder: this is where the command runs
+        answer = run("action-gate.js", _payload("PreToolUse", session_id, **fields))
         out = (answer or {}).get("hookSpecificOutput") or {}
         decision = out.get("permissionDecision")
         reason = str(out.get("permissionDecisionReason") or "[continuum]")

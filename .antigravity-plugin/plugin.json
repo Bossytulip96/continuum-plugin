@@ -3,7 +3,7 @@
   "name": "continuum",
   "displayName": "Continuum",
   "description": "Plain Markdown memory, prompt routing and approval gates.",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "license": "MIT",
   "keywords": [
     "memory",
