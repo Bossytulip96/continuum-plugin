@@ -200,10 +200,7 @@ function readState(file) {
   try { return obj(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (_) { return {}; }
 }
 function writeState(file, state) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(state) + '\n', 'utf8');
-  fs.renameSync(tmp, file);
+  require('./config').writeWhole(file, JSON.stringify(state) + '\n');
 }
 // What PreInvocation records: the call number; on a routed message also its hash and the count of the
 // person's messages at that moment.

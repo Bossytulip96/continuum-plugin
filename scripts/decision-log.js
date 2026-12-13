@@ -10,9 +10,10 @@ function append(c, area, level, status, text) {
   const when = config.stamp(c);
   const file = config.vaultPath(c, 'Log', `decisions-${c.machine}-${when.slice(0, 7)}.md`);
   fs.mkdirSync(config.vaultPath(c, 'Log'), { recursive: true });
-  if (!fs.existsSync(file)) {
-    fs.writeFileSync(file, `# Decisions (${c.machine}) ${when.slice(0, 7)}\n\nDate | area | level | outcome | text\n\n`, 'utf8');
-  }
+  // wx: when another session made the file a moment ago, its first line is not written over.
+  try {
+    fs.writeFileSync(file, `# Decisions (${c.machine}) ${when.slice(0, 7)}\n\nDate | area | level | outcome | text\n\n`, { encoding: 'utf8', flag: 'wx' });
+  } catch (e) { if (e.code !== 'EEXIST') throw e; }
   fs.appendFileSync(file, `${when} | ${clean(area)} | ${clean(level)} | outcome: ${clean(status)} | ${clean(text)}\n`, 'utf8');
   return true;
 }

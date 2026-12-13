@@ -4,6 +4,8 @@ const path = require('path');
 const C = require('./lib/config');
 const V = require('./lib/vault');
 const X = require('./lib/codex');
+const J = require('./lib/jobs');
+const { isReport } = require('./lib/session');
 const clip = (text, length) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, length);
 function textOf(content) {
   if (typeof content === 'string') return content;
@@ -19,6 +21,7 @@ function codexDigest(input, c) {
   const event = input.hook_event_name;
   const state = X.readState(c, sid);
   const now = new Date().toISOString();
+  if (event === 'UserPromptSubmit' && isReport(input.prompt)) return {}; // not the person's message (lib/session.js)
   if (event === 'UserPromptSubmit' && typeof input.prompt === 'string' && input.prompt.trim()) {
     const text = clip(input.prompt, 400);
     if (!state.first) state.first = { text, ts: now };
@@ -60,12 +63,12 @@ function digest(input, c) {
     try { row = JSON.parse(line); } catch (_) { continue; }
     if (row.type !== 'user' || row.isMeta || row.isSidechain || !row.message) continue;
     const text = textOf(row.message.content).trim();
-    if (text) users.push({ text, timestamp: row.timestamp });
+    if (text && !isReport(text)) users.push({ text, timestamp: row.timestamp });
   }
   // Stop does not run when the person interrupts a turn, so the digest is also written
   // when a message is submitted. That message may not be in the transcript yet.
   const prompt = input.hook_event_name === 'UserPromptSubmit' && typeof input.prompt === 'string' ? input.prompt.trim() : '';
-  if (prompt && !(users.length && users[users.length - 1].text === prompt)) {
+  if (prompt && !isReport(prompt) && !(users.length && users[users.length - 1].text === prompt)) {
     users.push({ text: prompt, timestamp: new Date().toISOString() });
   }
   if (!users.length) return {};
@@ -97,5 +100,8 @@ function digest(input, c) {
   fs.renameSync(tmp, file);
   return {};
 }
-if (require.main === module) C.hook('Stop', digest);
+// On the hosts without hooks that run beside the session, the jobs that are due run here, after the reply.
+if (require.main === module) C.hook('Stop', (input, c) => {
+  try { return digest(input, c); } finally { if (C.host.fromInputs() && input.hook_event_name === 'Stop') J.afterReply(c); }
+});
 module.exports = { digest };

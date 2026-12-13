@@ -1,5 +1,5 @@
 'use strict';
-// Filing: no silent cut, the size check, split proposals, split-note.js and the gate. Every script runs as a
+// Filing: no silent cut, the size check, split-note.js and the gate. Every script runs as a
 // real child process against a throwaway home folder, config and vault made by setup.
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -15,6 +15,7 @@ const env = { ...process.env, USERPROFILE: home, HOME: home, CONTINUUM_CONFIG: f
   CODEX_HOME: path.join(temp, 'codex-home'), CONTINUUM_DESKTOP: path.join(temp, 'desktop') };
 delete env.CONTINUUM_DEBUG; delete env.CONTINUUM_HOST;
 let checks = 0;
+let asked = 0;
 function run(name, args = [], input, expected = 0) {
   const r = spawnSync(process.execPath, [path.join(root, 'scripts', name + '.js'), ...args], { cwd: root, env, encoding: 'utf8', timeout: 20000,
     input: input === undefined ? '' : typeof input === 'string' ? input : JSON.stringify(input), maxBuffer: 4 * 1024 * 1024 });
@@ -24,7 +25,8 @@ function run(name, args = [], input, expected = 0) {
 }
 function hook(name, extra = {}, host = []) {
   const event = { 'session-start': 'SessionStart', 'prompt-route': 'UserPromptSubmit', 'action-gate': 'PreToolUse' }[name];
-  const out = JSON.parse(run(name, host, { session_id: 'filing-1', transcript_path: path.join(temp, 'rollout.jsonl'), cwd: vault, hook_event_name: event, ...extra }).stdout);
+  // Every message comes from a conversation of its own: a note opens once per conversation (test/parts.js).
+  const out = JSON.parse(run(name, host, { session_id: 'filing-' + (name === 'prompt-route' ? ++asked : 0), transcript_path: path.join(temp, 'rollout.jsonl'), cwd: vault, hook_event_name: event, ...extra }).stdout);
   return out;
 }
 const ctx = out => (out.hookSpecificOutput || {}).additionalContext || '';
@@ -56,7 +58,8 @@ function noticed(text, rel, source) {
   const at = text.indexOf('[continuum] This note is ');
   assert(at > 0, 'notice missing for ' + rel);
   const notice = text.slice(at).split('\n')[0];
-  assert(notice.includes('The rest is in the file ' + rel + '.') && /Never shorten or summarize/.test(notice) && /--dry-run/.test(notice));
+  assert(notice.includes('The rest is in the file ' + rel + '.') && /It needs a short page: the steps are in .*Make a short page\.md\./.test(notice));
+  assert(/Never shorten a note before its whole original is in Continuum Archive\.$/.test(notice) && !/split/i.test(notice), notice);
   assert(notice.length < 450 + path.join(root, 'scripts', 'split-note.js').length, 'notice too long: ' + notice.length);
   const m = notice.match(/is (\d+) characters and only the first (\d+) were loaded/);
   assert.equal(Number(m[1]), source.length);
@@ -65,17 +68,18 @@ function noticed(text, rel, source) {
 const plan = (obj, name = 'plan.json') => { const f = path.join(temp, name); fs.writeFileSync(f, JSON.stringify(obj)); return f; };
 const split = (args, expected = 0) => run('split-note', args, undefined, expected);
 try {
-  step('setup makes the vault with the starter skill note and the ninth rule', () => {
-    const out = run('setup', ['--person', 'Sample Person', '--vault', vault, '--machine', 'sample', '--timezone', 'UTC', '--autonomy', 'ask', '--allow-folder', 'no']).stdout;
+  step('setup makes the vault with the starter skill notes; a fresh vault has nothing cut or flagged', () => {
+    const out = run('setup', ['--person', 'Sample Person', '--vault', vault, '--machine', 'sample', '--timezone', 'UTC', '--autonomy', 'ask', '--allow-folder', 'no', '--jobs', 'yes']).stdout;
     assert.match(out, /Created 13 template files/);
-    assert.match(read('Knowledge/Skills/Split a large note.md'), /when_to_use: "note too large, note too long, split a note/);
+    assert.match(read('Knowledge/Skills/Make a short page.md'), /when_to_use: "note too large, note too long, short page/);
+    assert(!fs.existsSync(p('Knowledge/Skills/Split a large note.md')) && !fs.existsSync(p('Log/proposals.md')));
     const start = ctx(hook('session-start', { source: 'startup' }));
-    assert.match(start, /\n9\. Nothing is trimmed to fit\./);
-    assert(!start.includes('[continuum] This note is') && !start.includes('Notes too large'), 'nothing is cut or flagged in a fresh vault');
-    assert.match(run('status').stdout, /INFO note sizes \(load limit 25000 characters\): none over the limit or close to it/);
-    // From here on the load limit is 5000, far under the real 25000. A short fixed start page keeps the sizes and
-    // proposal counts below independent of how long the starter start page is.
+    assert(!start.includes('[continuum] This note is') && !start.includes('grown long'), 'nothing is cut or flagged in a fresh vault');
+    assert.match(run('status').stdout, /INFO note sizes \(limit 25000 characters\): none over the limit or close to it/);
+    // From here on the load limit is 5000, far under the real 25000. A short fixed start page keeps the sizes
+    // below independent of how long the starter start page is.
     write('START HERE.md', fm('', 'start') + '# START HERE\n\nA short fixed start page for the checks below.\n');
+    fs.rmSync(p('Knowledge/Skills/Weekly memory update.md')); // close to 5000 characters itself
   });
   step('the shared cut: unchanged when it fits; else at the last line break, with the notice; no line break: at the limit', () => {
     const F = require('../scripts/lib/filing');
@@ -99,9 +103,10 @@ try {
     const kept = noticed(text, 'START HERE.md', read('START HERE.md'));
     assert(kept <= 5000 && /\r?\n/.test(read('START HERE.md').slice(kept, kept + 2)));
     assert(text.includes(read('START HERE.md').slice(0, kept)));
-    assert(text.startsWith('[continuum] Notes too large to load whole: START HERE.md ('), 'the start line comes first');
+    assert(text.startsWith('[continuum] Notes that have grown long: START HERE.md ('), 'the start line comes first');
+    assert.match(text.split('\n')[0], /Tell the person in one line that START HERE has grown too large; only they decide what goes\. Copy it whole first with node ".*archive-note\.js" "START HERE\.md"\.$/);
     write('START HERE.md', original);
-    assert(!ctx(hook('session-start', { source: 'startup' })).includes('Notes too large'), 'no start line when no note is over');
+    assert(!ctx(hook('session-start', { source: 'startup' })).includes('grown long'), 'no start line when no note is over');
   });
   step('the whole Working Agreements note (no numbered rules) over the limit gets the notice', () => {
     const original = read('Knowledge/Working Agreements.md');
@@ -110,11 +115,11 @@ try {
     assert(text.includes('(The full Knowledge/Working Agreements.md note follows'));
     const body = read('Knowledge/Working Agreements.md').replace(/^---\n[\s\S]*?\n---\n/, '').trim();
     noticed(text, 'Knowledge/Working Agreements.md', body);
-    assert.match(text, /Notes too large to load whole: .*Knowledge\/Working Agreements\.md/);
+    assert.match(text, /Notes that have grown long: .*Knowledge\/Working Agreements\.md/);
     // The size check counts the text the loader loads (no frontmatter here), and a cut note is not "already loaded in full".
     assert(run('status').stdout.includes('over the limit: Knowledge/Working Agreements.md, ' + body.length + ' characters'));
     const next = ctx(hook('prompt-route', { prompt: 'the working agreements' }));
-    assert(!next.includes('already loaded in full') && next.includes('[continuum] This note is'));
+    assert(!next.includes('Already loaded earlier') && next.includes('[continuum] This note is'));
     write('Knowledge/Working Agreements.md', original);
   });
   step('a routed note over the limit gets the notice; one that fits is loaded whole', () => {
@@ -136,16 +141,18 @@ try {
     assert.match(out, new RegExp('INFO close to the limit: Knowledge/Near\\.md, ' + near + ' characters \\(' + Math.round(near / 50) + '%\\)'));
     assert(!/FAIL/.test(out), 'an over-limit note does not fail status');
     const st = run('consolidate', ['--status']).stdout;
-    assert.match(st, /Note sizes \(load limit 5000 characters\): 1 over, 1 close/); assert.match(st, /- over the limit: Knowledge\/Big\.md/);
+    assert.match(st, /Note sizes \(limit 5000 characters\): 1 over, 1 close/); assert.match(st, /- over the limit: Knowledge\/Big\.md/);
   });
-  step('the nightly files one split proposal per close or over note, and none on a second run', () => {
-    const first = run('consolidate', ['--nightly']).stdout;
-    assert.match(first, /2 new split proposals for large notes\./);
-    const rows = () => read('Log/proposals.md').split('\n').filter(l => /^\| p\d+ \|.*\| split \|/.test(l));
-    assert.equal(rows().length, 2);
-    assert(rows().some(r => r.includes('| Knowledge/Big.md |') && /% of the load limit/.test(r) && r.includes('| Big |')));
-    assert.match(run('consolidate', ['--weekly']).stdout, /0 new split proposals for large notes\./);
-    assert.equal(rows().length, 2);
+  step('the daily check counts them and files nothing; the start line leaves them to the weekly memory update, or to the person when that is off', () => {
+    run('consolidate', ['--nightly']);
+    const before = snapshot();
+    assert.match(run('consolidate', ['--nightly']).stdout, /the daily check of the notes: \d+ notes in the list; 1 over the size limit, 1 close to it/);
+    same(before, snapshot()); assert(!fs.existsSync(p('Log/proposals.md')));
+    const line = () => ctx(hook('session-start', { source: 'startup' })).split('\n')[0];
+    assert.match(line(), /^\[continuum\] Notes that have grown long: Knowledge\/Big\.md \(\d+ characters\); a note counts as long from 5000 characters on\. The weekly memory update makes a short page of each\.$/);
+    run('jobs', ['--off', 'memory']);
+    assert.match(line(), /Tell the person in one line that these notes need a short page, and make it when they say so; the steps are in .*Make a short page\.md\.$/);
+    run('jobs', ['--on', 'memory']);
   });
   // A note with ## sections, a ### subsection and long dated top-level entries; one line appears twice on purpose.
   const ledger = fm('ledger', 'ledger') + '# Ledger\n\nIntro that stays.\n\n## Billing\n\nInvoices go out monthly.\nSame line.\n\n### Billing detail\n\n' +
@@ -235,7 +242,7 @@ try {
     const codex = gate('node "' + script + '" --host codex "' + planFile + '"', ['--host', 'codex']).hookSpecificOutput || {};
     assert.equal(codex.permissionDecision, 'deny'); assert(codex.permissionDecisionReason.includes('" --host codex vault-delete "<their words>"'));
     assert.deepEqual(gate('node "' + script + '" --host codex --dry-run "' + planFile + '"', ['--host', 'codex']), {});
-    assert.match(ctx(hook('session-start', { source: 'startup' }, ['--host', 'codex'])), /split-note\.js" --host codex --dry-run <plan\.json>/);
+    assert(!/split-note/.test(ctx(hook('session-start', { source: 'startup' }, ['--host', 'codex']))), 'nothing points the assistant to a split any more');
   });
   step('standing rules numbered 10 and above are loaded, and the size check measures exactly the rules the loader emits', () => {
     const original = read('Knowledge/Working Agreements.md');
@@ -251,15 +258,14 @@ try {
     assert.deepEqual(F.sizes({ ...c, inject: { ...c.inject, maxNoteChars: emitted * 2 } }, [e]), [], 'the long note body is not what the start loads');
     write('Knowledge/Working Agreements.md', original);
   });
-  step('codex: start text longer than the installed additionalContextLimit gets one line first; status and the nightly report it', () => {
+  step('codex: start text longer than the installed additionalContextLimit gets one line first, and status reports it', () => {
     const cmd = 'node "' + root.split(path.sep).join('/') + '/scripts/session-start.js" --host codex';
     write('.codex/hooks.json', JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: cmd, additionalContextLimit: 3000 }] }] } }));
     const text = ctx(hook('session-start', { source: 'startup' }, ['--host', 'codex']));
     const m = text.match(/^\[continuum\] This start text is (\d+) characters and Codex loads only the first 3000, so the end is missing\. Read START HERE\.md and Knowledge\/Working Agreements\.md/);
     assert(m, text.slice(0, 300)); assert.equal(Number(m[1]), text.length);
     assert.match(run('status', ['--host', 'codex'], undefined, null).stdout, /INFO codex start text: \d+ characters, Codex loads only the first 3000 \(largest part: /);
-    assert.match(run('consolidate', ['--host', 'codex', '--nightly']).stdout, /[1-9] new split proposals for large notes/);
-    assert.match(read('Log/proposals.md'), /\| split \| (?:START HERE\.md|Knowledge\/Working Agreements\.md) \| .*Codex start text \d+ characters; Codex loads only the first 3000/);
+    assert.match(text.split('\n')[0], /only they decide what goes, and the whole copy comes first: node ".*archive-note\.js" --host codex "START HERE\.md"\.$/);
     fs.rmSync(p('.codex'), { recursive: true });
     assert(!ctx(hook('session-start', { source: 'startup' })).includes('Codex loads only'), 'never on Claude Code');
   });

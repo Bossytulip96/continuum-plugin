@@ -82,6 +82,32 @@ const configFile = (c, ...parts) => contained(c.configDir, parts);
 const vaultPath = (c, ...parts) => contained(c.vault, parts);
 // A value shown inside injected text stays on one line: a line break inside it cannot start a new line of text.
 const oneLine = value => String(value).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+const pause = ms => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+// The one way a config, a state file or a note is replaced: the whole new text goes to a file of its own beside it,
+// is read back, and only then takes the name. A crash at any moment leaves the old file or the new one, never half.
+// still: asked right before that last step; when it says no (the file changed meanwhile) nothing is replaced and the
+// answer is false. Windows refuses the step for a moment while another program reads the file, so it is tried again.
+function writeWhole(file, content, still = () => true) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  try { file = fs.realpathSync(file); } catch (_) { /* a new file */ } // a config that is a link stays a link
+  let mode;
+  try { mode = fs.statSync(file).mode; } catch (_) { /* a new file */ }
+  const tmp = file + '.' + process.pid + '-' + crypto.randomBytes(4).toString('hex') + '.tmp';
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
+  try {
+    // wx: never through a file or link that is already there; flush: on the disk before it takes the name.
+    fs.writeFileSync(tmp, bytes, { flag: 'wx', flush: true, ...(mode === undefined ? {} : { mode }) });
+    if (!fs.readFileSync(tmp).equals(bytes)) throw new Error('What was written to ' + tmp + ' did not read back the same, so ' + file + ' was left as it is');
+    for (let i = 0; ; i++) {
+      if (!still()) { fs.unlinkSync(tmp); return false; }
+      try { fs.renameSync(tmp, file); return true; } catch (e) { if (i >= 20) throw e; pause(15); }
+    }
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* not made, or gone */ }
+    throw e;
+  }
+}
+const writeJson = (file, data) => writeWhole(file, JSON.stringify(data, null, 2) + '\n');
 function resolveTarget(c, value, cwd) {
   return path.resolve(normalize(cwd || c.vault), normalize(value));
 }
@@ -122,8 +148,18 @@ function validate(input, file = configPath()) {
   vaultPath(c, c.inject.startPage);
   if (c.digests === undefined) c.digests = true;
   if (typeof c.digests !== 'boolean') throw new Error('Digests must be true or false');
+  // Optional, like inject.digests: a config from before 0.9.0 has no jobs part (see jobs() below).
+  if (c.jobs !== undefined && (!c.jobs || typeof c.jobs !== 'object' || Array.isArray(c.jobs) ||
+      Object.values(c.jobs).some(v => typeof v !== 'boolean'))) throw new Error('jobs must hold true or false for each job');
   return c;
 }
+// The four jobs that run by themselves (lib/jobs.js). The daily check and the check that the jobs ran only look, so
+// they are on unless the config says false. The two weekly ones change the notes: on only after the person's yes.
+const WEEKLY = ['memory', 'cleanup'];
+const jobs = c => Object.fromEntries(['nightly', 'memory', 'cleanup', 'check'].map(name =>
+  [name, WEEKLY.includes(name) ? (c.jobs || {})[name] === true : (c.jobs || {})[name] !== false]));
+// True while the config holds no answer about the weekly jobs: it comes from a version before 0.9.0.
+const unasked = c => WEEKLY.every(name => (c.jobs || {})[name] === undefined);
 function load() {
   const file = configPath();
   return validate(JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')), file);
@@ -209,5 +245,5 @@ async function hook(event, handler, onError) {
 function runCli(handler) {
   Promise.resolve().then(handler).catch(e => { console.error(e.message); process.exitCode = 1; });
 }
-module.exports = { configPath, normalize, inside, covers, pluginPath, configFile, vaultPath, oneLine,
-  resolveTarget, relative, validate, load, host, stamp, date, ttl, sessionFile, transcriptPath, logError, hook, runCli };
+module.exports = { configPath, normalize, inside, covers, pluginPath, configFile, vaultPath, oneLine, pause, writeWhole, writeJson, WEEKLY,
+  resolveTarget, relative, validate, load, jobs, unasked, host, stamp, date, ttl, sessionFile, transcriptPath, logError, hook, runCli };

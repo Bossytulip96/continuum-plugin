@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const C = require('./config');
+const allowed = require('./claude-allow');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const slash = p => String(p).split(path.sep).join('/');
@@ -22,14 +23,30 @@ function target(h) {
   const m = typeof h.command === 'string' && h.command.match(/"([^"]+\.js)"|(\S+\.js)/);
   return m ? slash(m[1] || m[2]) : '';
 }
-// Ours: it runs a script in this program folder's scripts/, or one of Continuum's hook scripts from a scripts/
-// folder inside a folder whose path names Continuum (an older or moved program folder, so it gets replaced).
+// The program folders whose hook lines a setup wrote into Claude's settings, so the lines of a folder that was moved or
+// taken away are still known as ours. Written down before the settings file is changed.
+const foldersFile = () => path.join(path.dirname(C.configPath()), 'claude-programs.json');
+function folders() {
+  try { const list = JSON.parse(fs.readFileSync(foldersFile(), 'utf8')).folders; return Array.isArray(list) ? list.filter(f => typeof f === 'string') : []; }
+  catch (_) { return []; }
+}
+function remember() {
+  const list = folders();
+  if (!list.includes(slash(ROOT))) C.writeJson(foldersFile(), { folders: [...list, slash(ROOT)].slice(-20) });
+}
+const isContinuum = dir => ['plugin.json', '.claude-plugin/plugin.json'].some(f => {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).name === 'continuum'; } catch (_) { return false; }
+});
+// Ours: one of Continuum's hook scripts in the scripts/ folder of this program folder, of a folder an earlier setup
+// wrote down, of the folder the guided setup makes (.continuum/program, also when it is gone), or of a folder that
+// holds Continuum's own plugin.json. A name with "continuum" in it alone says nothing.
 function ours(h) {
-  const t = target(h).toLowerCase();
-  if (!t) return false;
-  if (t.startsWith((slash(ROOT) + '/scripts/').toLowerCase())) return true;
-  const m = t.match(/^(.*)\/scripts\/([a-z-]+\.js)$/);
-  return Boolean(m && SCRIPTS.includes(m[2]) && /continuum/.test(m[1]));
+  const t = target(h);
+  if (t.toLowerCase().startsWith((slash(ROOT) + '/scripts/').toLowerCase())) return true;
+  const m = t.match(/^(.*)\/scripts\/([a-z-]+\.js)$/i);
+  if (!m || !SCRIPTS.includes(m[2].toLowerCase())) return false;
+  if (folders().some(f => f.toLowerCase() === m[1].toLowerCase())) return true;
+  return /\/\.continuum\/program$/i.test(m[1]) || isContinuum(C.normalize(m[1]));
 }
 // hooks/hooks.json with ${CLAUDE_PLUGIN_ROOT} made absolute and "node" made the absolute node path.
 function generated(nodePath = process.execPath) {
@@ -74,13 +91,6 @@ function keepCopy(file) {
   fs.copyFileSync(file, copy);
   return copy;
 }
-function write(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.' + process.pid + '.tmp';
-  // wx: never write through a file or link that is already sitting at the temporary name.
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
-  fs.renameSync(tmp, file);
-}
 // Writes or merges Continuum's entries. Returns the lines to print.
 function install(file = settingsFile(), nodePath = process.execPath) {
   const data = read(file);
@@ -90,26 +100,37 @@ function install(file = settingsFile(), nodePath = process.execPath) {
   const foreign = count(hooks);
   for (const [event, groups] of Object.entries(fresh)) hooks[event] = [...(Array.isArray(hooks[event]) ? hooks[event] : []), ...groups];
   const copy = fs.existsSync(file) ? keepCopy(file) : null;
-  write(file, { ...data, hooks });
+  remember();
+  C.writeJson(file, { ...data, hooks });
   return ['Claude hooks written: ' + file + ' (' + count(fresh) + ' Continuum hook(s); ' + foreign + ' other hook(s) kept)',
     ...(copy ? ['The file as it was is kept at ' + copy + '.'] : [])];
 }
 function uninstall(file = settingsFile()) {
-  if (!fs.existsSync(file)) return ['No Claude settings file at ' + file + '; nothing to remove.'];
+  if (!fs.existsSync(file)) { allowed.forget(); return ['No Claude settings file at ' + file + '; nothing to remove.']; }
+  read(file); // a file that cannot be read is left alone, and so is the record of the rules
+  allowed.settle(file);
   const data = read(file);
-  if (!mine(data.hooks).length) return ['No Continuum hooks in ' + file + '; left as it is.'];
+  const had = mine(data.hooks).length > 0;
+  const next = { ...data };
+  if (had) { next.hooks = without(data.hooks); if (!Object.keys(next.hooks).length) delete next.hooks; }
+  // The rule that let Claude change notes without asking goes too, when setup added it.
+  const rule = allowed.takeOut(next);
+  if (!had && !rule) return ['No Continuum hooks in ' + file + '; left as it is.'];
   const copy = keepCopy(file);
-  const hooks = without(data.hooks);
-  const next = { ...data, hooks };
-  if (!Object.keys(hooks).length) delete next.hooks;
-  write(file, next);
-  return ['Removed Continuum hooks from ' + file + '; everything else in it kept. Copy kept at ' + copy + '.'];
+  if (rule) allowed.open([], allowed.added());
+  C.writeJson(file, next);
+  allowed.forget();
+  return [(had ? 'Removed Continuum hooks from ' : 'No Continuum hooks in ') + file + '; everything else in it kept. Copy kept at ' + copy + '.',
+    ...(rule ? ['Removed the rule that let Claude change notes without asking each time.'] : [])];
 }
 // Read-only, for status.js: what the settings file holds of ours.
 function inspect(file = settingsFile()) {
   if (!fs.existsSync(file)) return { file, exists: false, entries: [] };
   const data = read(file);
-  return { file, exists: true, entries: handlers(data.hooks).filter(x => ours(x.h)).map(x => x.h) };
+  const entries = handlers(data.hooks).filter(x => ours(x.h));
+  // Lines written by another version do not start every part, or not the jobs: setup has to run again.
+  const shape = list => JSON.stringify(list.map(x => [x.event, x.matcher || '', path.posix.basename(target(x.h)), (x.h.args || []).slice(1), x.h.async === true]).sort());
+  return { file, exists: true, entries: entries.map(x => x.h), current: shape(entries) === shape(handlers(generated())) };
 }
 function parse(args) {
   const rest = [];

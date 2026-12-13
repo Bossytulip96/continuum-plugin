@@ -76,7 +76,7 @@ function uninstall(file = globalFile()) {
 const NEXT = ['Three steps left, in Antigravity:',
   '1. Quit Antigravity completely and open it again.',
   '2. Open your vault folder as the workspace.',
-  '3. Ask "What are my standing rules?" If the answer quotes your vault, Continuum is working.'];
+  '3. Ask "What are my standing rules?" If the answer says nine rules from your vault, Continuum is working. (Notes from an older version keep their own number of rules.)'];
 function parse(args) {
   const rest = [];
   let hooks = 'plugin';

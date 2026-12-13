@@ -5,9 +5,9 @@ const config = require('./lib/config');
 const vault = require('./lib/vault');
 const log = require('./decision-log');
 const codex = require('./lib/codex'); const { shellGuard, copyable } = require('./lib/shell-backup'); const O = require('./lib/oneliner'); const F = require('./lib/filing');
+const { APPROVABLE, SIGNS, isApproveCommand, isLooseApprove, isKeepCommand } = require('./lib/own-commands');
 
 const COPY_NOTE = 'Continuum keeps its own dated copy under .backups; make none yourself. After the yes, run the approve line alone, then the same plain command again, alone.';
-const APPROVABLE = ['vault-delete', 'email-send', 'vendor-write', 'system-change', 'new-note'];
 // Claude Code shows an "ask" reason to the person in its permission prompt, not to
 // the model, so each level is described in words for the person answering Yes or No.
 const PLAIN = {
@@ -38,13 +38,17 @@ function quiet(command, tool) {
   const text = command.replace(NOWHERE, ' ');
   return tool === 'PowerShell' ? text.replace(PS_NULL, ' ') : text;
 }
-// The setup script edits Claude Code's user settings unless its allowed-folder answer is
-// plainly no, however the yes is quoted or spelled.
+// The setup script edits Claude Code's user settings unless its allowed-folder answer and its
+// answer about the jobs (the rule that lets Claude change notes) are plainly no, however a yes is quoted or spelled.
+// The answer about the new starter rules counts the same: a yes rewrites the rules page.
 // The option may be named only once, so a "no" tucked inside another answer does not count.
 const SETUP = /\bnode\b[^;&|]*\bsetup\.js\b/i;
-const SETUP_NO = /--allow-folder["']?\s+(["']?)no\1(?=\s|$)/i;
-const setupAllows = command => SETUP.test(command) && /allow-folder/i.test(command) &&
-  !(command.match(/allow-folder/gi).length === 1 && SETUP_NO.test(command));
+const SETUP_NO = { 'allow-folder': /--allow-folder["']?\s+(["']?)no\1(?=\s|$)/i, jobs: /--jobs["']?\s+(["']?)no\1(?=\s|$)/i,
+  'new-rules': /--new-rules["']?\s+(["']?)no\1(?=\s|$)/i };
+const setupAllows = command => SETUP.test(command) && Object.entries(SETUP_NO).some(([name, no]) => {
+  const named = command.match(new RegExp(name, 'gi')) || [];
+  return named.length > 0 && !(named.length === 1 && no.test(command));
+});
 
 function decision(value, reason, levels) { // Hermes's adapter reads the levels to name its approval card.
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: value, permissionDecisionReason: reason,
@@ -63,17 +67,6 @@ function validToken(c, token, now = Date.now()) {
     Number.isFinite(token.issued) && Number.isFinite(token.expires) &&
     token.issued <= now && now - token.issued < config.ttl(c) &&
     token.expires > now && token.expires <= token.issued + config.ttl(c));
-}
-const slashes = value => String(value).replace(/[/\\]/g, '/').toLowerCase();
-// The gate's own approve command carries the person's words as an argument, and
-// those words often name a note and say "delete". Only the exact invocation is
-// exempt: node, the script, a level, one quoted note, nothing before or after.
-function isApproveCommand(command) {
-  const m = String(command).match(/^\s*node\s+("[^"]+"|'[^']+'|\S+)\s+(?:--host(?:=|\s+)(codex|antigravity)\s+)?([a-z-]+)\s+("[^"]*"|'[^']*'|[^\s;&|<>$`]+)\s*$/i);
-  if (!m || (/^antigravity$/i.test(m[2] || '') && !config.host.isAntigravity())) return false; // only the flag itself, never the quoted words
-  const script = m[1].replace(/^["']|["']$/g, '');
-  return slashes(config.normalize(script)) === slashes(config.pluginPath('scripts', 'approve.js')) &&
-    APPROVABLE.includes(m[3].toLowerCase());
 }
 function commandPaths(c, command, cwd) {
   const parts = []; const W = require('./lib/shell-words');
@@ -167,7 +160,8 @@ function classify(input, c) {
     if (isConfig(file)) levels.add('system-change');
   }
   if (onCodex && tool === 'apply_patch') patch = patchCall(c, input, command, levels, hits);
-  if (shell && !isApproveCommand(command)) {
+  const keep = shell && isKeepCommand(command, tool); // only copies a note into the archive, or records a finished job or an answer
+  if (shell && !keep && !isApproveCommand(command, tool)) {
     // On Windows the Codex shell tool is named Bash but usually runs PowerShell, so both
     // spellings of "write nowhere" count as nowhere there.
     const scan = quiet(command, onCodex || config.host.isHermes() ? 'PowerShell' : tool);
@@ -211,7 +205,7 @@ function classify(input, c) {
       if (hits.length) levels.add('new-note');
     }
   }
-  return { tool, ti, command, file, vaultWrite, hits, patch, shell,
+  return { tool, ti, command, file, vaultWrite, hits, patch, shell, keep,
     levels: [...levels].filter(level => level === 'money' || level === 'new-note' || c.gates[level] !== false) };
 }
 function note(c, area, level, status, text) {
@@ -220,6 +214,7 @@ function note(c, area, level, status, text) {
 }
 function handle(input, c) {
   const call = classify(input, c);
+  if (call.shell && isLooseApprove(call.command, call.tool)) return decision('deny', '[continuum] Not run. The approve command takes the person\'s words inside one pair of double quotes, on one line: ' + SIGNS + '. Then run it again, alone.');
   const onCodex = config.host.isCodex();
   const describe = (call.patch && call.patch.named.join(', ')) || call.file || call.command || call.tool;
   if (call.patch) return patchAnswer(c, call, describe);
@@ -257,6 +252,7 @@ function handle(input, c) {
   if (call.vaultWrite) note(c, 'action: ' + call.tool, 'vault-write', 'allowed', relative);
   // Codex runs a call it gets no decision for; an "allow" without updatedInput is not a documented shape there.
   if (onCodex) return {};
+  if (call.keep) return decision('allow', '[continuum] This only keeps a copy of a note, or records that a job is done or what the person answered.');
   return call.levels.length ? decision('allow', '[continuum] Valid chat approval: ' + call.levels.join(', ')) : {};
 }
 // Codex has no hook permission prompt ("ask" would let the call run): deny, say how to get the yes in chat. COPY_NOTE only when true: shell-backup.js copies named notes on the approved retry, patchAnswer before any answer.
@@ -265,7 +261,7 @@ function codexDeny(c, missing, duplicates, describe, copied) {
   return decision('deny', '[continuum] Stopped, not run. ' + missing.join(', ') + ': ' +
     missing.map(level => PLAIN[level]).join(' ') + duplicates + ' Action: ' + String(describe).slice(0, 300) +
     '. Ask the person one yes or no question in chat that names this exact action. Only after they answer yes, ' +
-    'run this command alone, with nothing chained to it, putting their exact words inside the double quotes: ' +
+    'run this command alone, with nothing chained to it, putting their exact words inside the double quotes (' + SIGNS + '): ' +
     missing.map(level => codex.approveLine(level)).join(' then ') + ' . Then retry the same call. The yes covers this kind ' +
     'of action for ' + hours + ' hour(s). If they say no or do not answer, do not run the command and do not retry.' + (copied && missing.includes('vault-delete') ? ' ' + COPY_NOTE : ''));
 }

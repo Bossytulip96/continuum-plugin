@@ -49,7 +49,7 @@ Publish only the distribution paths listed in README.md; exclude the frozen buil
 
 ## First run
 
-Run /continuum:continuum-setup. Answer these six questions in order: name to use, vault folder, machine name, timezone, autonomy, and whether setup may add the vault to Claude Code's allowed folders. The skill offers a vault folder under your home directory and your system timezone. Ask mode keeps approval windows to one hour; trusted keeps gates active with a 24-hour window. Setup runs only after all six answers. It creates config and fills a clean skeleton when the vault folder is empty. Repeating setup updates config and preserves existing notes.
+Run /continuum:continuum-setup. Answer these seven questions in order: name to use, vault folder, machine name, timezone, autonomy, whether setup may add the vault to Claude Code's allowed folders, and whether the two weekly jobs that look after the notes run. The skill offers a vault folder under your home directory and your system timezone. Ask mode keeps approval windows to one hour; trusted keeps gates active with a 24-hour window. Setup runs only after all seven answers. It creates config and fills a clean skeleton when the vault folder is empty. Repeating setup updates config and preserves existing notes.
 
 Claude Code trusts only the folder it was started in. If your vault lives anywhere else, the first touch of a note in every session brings up Claude Code's own "Read outside the working directories" prompt, before any Continuum gate. The sixth setup question asks whether setup may add the vault to permissions.additionalDirectories in your user settings file (%USERPROFILE%\.claude\settings.json on Windows, ~/.claude/settings.json elsewhere). With yes, the setup script adds that one entry itself, changes nothing else in the file, and keeps a copy of the file as it was next to the Continuum config. When Continuum is already set up, that run is a system change, so you get a permission prompt and the click is yours. With no, start Claude from inside the vault folder or run claude --add-dir "<vault>". Then start a new session.
 
@@ -57,29 +57,26 @@ Config lives at %USERPROFILE%\.continuum\config.json on Windows, or ~/.continuum
 
 When a gate covers a change, Claude Code shows you its permission prompt with the gate's reason; allow or deny it there. To skip the prompt for a whole gate level for a while, say so in chat ("you may delete notes for the next hour") and the model records your words with scripts/approve.js; the token expires after one hour, or 24 in trusted mode. Money actions remain denied.
 
-## Optional scheduling
+## The four jobs
 
-The plugin never registers a scheduled task. Run consolidation manually, or create a schedule yourself. Replace every placeholder with your actual absolute paths. These recipes use the default config; if you use an override, arrange CONTINUUM_CONFIG in the scheduler environment.
+A daily check of the notes, a weekly memory update, a weekly move of old files to Continuum Archive, and a check that these ran. They run by themselves while you use Claude; nothing is registered with Windows, cron or launchd, and no program is left running. README.md (Jobs) says what each one does. The two light checks always run. The two weekly jobs change the notes (and, on Claude, the app's own memory folder of the project), so they run only after a yes: the seventh setup question turns both on or off. With yes, setup also adds one rule to permissions.allow in your user settings file, Edit for files inside the vault, so Claude Code does not ask for every changed note; a question about a delete still comes.
 
-One Windows command (run in cmd; the escaped quotes preserve spaces in paths):
-
-```bat
-schtasks /Create /TN "Continuum nightly" /SC DAILY /ST 02:00 /TR "\"<absolute node executable>\" \"<absolute plugin folder>\scripts\consolidate.js\" --nightly"
+```text
+node "<absolute plugin folder>/scripts/jobs.js" --status
+node "<absolute plugin folder>/scripts/jobs.js" --off memory
 ```
 
-One cron entry:
+--off takes nightly, memory, cleanup, check, weekly (the two weekly ones) or all, and --on turns a job on again. If you made a scheduled task or a cron line for consolidate.js with an older version, you can remove it (on Windows: schtasks /Delete /TN "Continuum nightly"); the job runs without it.
 
-```cron
-0 2 * * * "<absolute node executable>" "<absolute plugin folder>/scripts/consolidate.js" --nightly
-```
+## Coming from an older version
 
-Use --weekly in place of --nightly for a weekly review and set the scheduler frequency accordingly. The report rebuilds the index, lists proposals unanswered for more than seven days, counts repeated actions, proposes a missing skill after three repeats, and appends a dated Home line. Review proposals with proposal.js list; answer with yes, no or later and your own words. Approval is never inferred.
+Your notes folder is never changed by an update, and the two weekly jobs stay off until you say yes. Run /continuum:continuum-setup again and its seventh question asks for it; without that, Claude asks you once in a session, again after a week when you do not answer, and three times at most. The plugin brings its new hook lines with it; after the guided setup of an older version, run the setup file again, so the hook lines in Claude's settings file are replaced. When your rules page is still the starter page of an older version exactly as it came, setup asks whether the nine new rules may take its place; the old page is kept whole in Continuum Archive. One word changed on it makes it yours, and then nothing is asked. README.md (Coming from an older version) says how to take over the new rules and the two new skill notes by hand.
 
 ## Uninstall
 
-For marketplace installation, run claude plugin uninstall continuum@continuum. For local loading, remove --plugin-dir or clear that folder from CLAUDE_CODE_PLUGIN_DIRS. Restart Claude Code.
+First take out what setup added for the jobs in your user settings file: run node "<absolute plugin folder>/scripts/setup.js" --remove. Then, for marketplace installation, run claude plugin uninstall continuum@continuum. For local loading, remove --plugin-dir or clear that folder from CLAUDE_CODE_PLUGIN_DIRS. Restart Claude Code.
 
-Your vault and config remain yours. Back them up before removing them manually if you want a complete removal. Remove any scheduler entry you created; on Windows use schtasks /Delete /TN "Continuum nightly" and confirm, or remove your cron line. The plugin creates no scheduler entry to remove automatically.
+Your vault and config remain yours. Back them up before removing them manually if you want a complete removal. The plugin creates no scheduler entry.
 
 ## On a Mac: what was seen and what was not tested
 
@@ -89,11 +86,12 @@ What ran on a real Mac (macOS 14 on an Intel Mac, Node.js 26 from the macOS Inst
 
 - A double-click on `Continuum Setup for Claude.command` from a zip that came from the internet is refused by the Mac ("cannot be opened because it is from an unidentified developer", one button, OK). Started from Terminal (`sh`, a space, the file dragged into the window, Return) the setup ran, and no setting of the Mac was changed for it.
 - Setup copied the program folder to `~/.continuum/program`, wrote the settings to `~/.continuum`, added its hook lines to Claude's own settings file and kept a copy of that file as it was (the end screen names both), suggested the notes folder `~/Continuum` (in the home folder, not in Documents) and put one item named Continuum Notes on the Desktop: a link that opens the notes folder. When the same Mac is set up for a second app with a different notes folder, Continuum Notes points at the newest one.
-- In the app: Claude > Quit Claude in the bar at the top of the screen; the folder window is titled "Select folder" and ends with Cancel and Open; after Open the app asked "Trust this workspace?" (Cancel, Trust workspace). The first answer to "What are my standing rules?" listed the 12 standing rules.
+- In the app: Claude > Quit Claude in the bar at the top of the screen; the folder window is titled "Select folder" and ends with Cancel and Open; after Open the app asked "Trust this workspace?" (Cancel, Trust workspace). The first answer to "What are my standing rules?" listed the 12 standing rules that version started with (0.9.0 starts with nine).
 - Asked to delete a note, the app showed "Allow Claude to run this command?" (Deny, Allow once) with a text that starts with `[continuum]` before anything was deleted, and a copy of the note was kept under `.backups` in the vault before the delete.
 - `Continuum Check for Claude.command`, started from Terminal, said "Everything is in place." `Continuum Remove for Claude.command`, after YES, took Continuum's hook lines out of Claude's settings file; Check then named what was missing and said to run the setup file again.
 
 Not tested on a Mac:
 
 - A Mac with an Apple chip, and macOS 15 or later. Node.js itself asks for macOS 13.5 or later.
-- The plugin route on this page (the local test, the marketplace install, the setup skill, scheduling): no Mac run of these is recorded; the Mac test used the guided setup.
+- Version 0.9.0: the notes in parts, the jobs and the rule for the notes folder have not been run in the app on a Mac yet.
+- The plugin route on this page (the local test, the marketplace install, the setup skill): no Mac run of these is recorded; the Mac test used the guided setup.

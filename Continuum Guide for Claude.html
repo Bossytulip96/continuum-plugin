@@ -73,9 +73,15 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 <li><strong>Where should your notes folder live?</strong> Press Enter to accept the suggestion: a new folder named Continuum, kept on this computer. The setup also puts a shortcut named <strong>Continuum Notes</strong> on your Desktop, so you can always find it.</li>
 <li><strong>What should this computer be called in your notes?</strong> Press Enter to accept the suggestion.</li>
 <li><strong>Your time zone looks like ... Is that right?</strong> Press Enter if it is right.</li>
+<li><strong>Turn on the two weekly jobs?</strong> They look after your notes, and the Claude app's own memory of the project, by themselves: an update of what they say, and a move of old files to the folder <strong>Continuum Archive</strong>. Nothing is deleted, and the old version is always kept. Press Enter to turn them on.
+<ul>
+<li>Two light checks always run: a daily look at the notes, and a look whether the jobs ran. They change nothing in your notes.</li>
+<li>With yes, Claude may also change files in your notes folder without asking each time. It still asks before it deletes or moves one.</li>
+</ul>
+</li>
 <li><strong>Go ahead?</strong> Press Enter.</li>
 </ol>
-<p>The setup also changes one file of Claude's own: its settings file. It adds Continuum's lines there, so Claude runs Continuum, and it lets Claude read your notes folder. A copy of the file as it was is kept first. Nothing else in that file changes.</p>
+<p>The setup also changes one file of Claude's own: its settings file. It adds Continuum's lines there, so Claude runs Continuum, and it lets Claude read your notes folder and, with your yes to question 5, change the notes in it. A copy of the file as it was is kept first. Nothing else in that file changes.</p>
 <p>The window then says <strong>Done. Continuum is set up</strong> and lists the steps that are left. Those same steps are in Part 4. Press any key to close the window.</p>
 <h2>Part 4. Four steps in the Claude app</h2>
 <ol>
@@ -94,10 +100,14 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 <li>Do not pick the folder named <strong>.continuum</strong> with a dot in front. That one only holds settings. Your notes folder has no dot.</li>
 </ul>
 </li>
-<li>Type this and send it: <strong>What are my standing rules?</strong> If the answer lists rules from your notes, Continuum is working.</li>
+<li>Type this and send it: <strong>What are my standing rules?</strong> If the answer says <strong>nine</strong> rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)
+<ul>
+<li>The answer names each rule in a few words. The whole rules are in the note <strong>Working Agreements</strong>.</li>
+</ul>
+</li>
 </ol>
 <h2>Part 5. Check it any time</h2>
-<p>Double-click <strong>Continuum Check for Claude</strong> in the Continuum folder. It changes nothing. It says <strong>Everything is in place</strong>, or it names what is missing and the one thing to do about it.</p>
+<p>Double-click <strong>Continuum Check for Claude</strong> in the Continuum folder. It changes nothing. It says <strong>Everything is in place</strong>, or it names what is missing and the one thing to do about it. Below that it lists the jobs that look after your notes, each with the last time it ran.</p>
 <hr>
 <h2>Using it day to day</h2>
 <ul>
@@ -105,9 +115,12 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 <li>Your rules and start page are loaded for Claude at the start of every session.</li>
 <li>Your notes are plain files in your notes folder. Double-click <strong>Continuum Notes</strong> on your Desktop to open it. You can open and edit the notes yourself.</li>
 <li>When Claude is about to delete or move a note, it stops and asks you yes or no first. When it rewrites a note, a copy of the note as it was is kept first.</li>
-<li>When a note grows too large, Claude tells you and offers to split it into smaller notes. Nothing is ever shortened or thrown away.</li>
+<li>Your notes stay in order by themselves. Once a day Continuum checks them. When you turned on the two weekly jobs, once a week Claude corrects old facts, joins notes that say the same thing and makes a short page of a note that has grown too long. Nothing is thrown away: the whole old note goes to the folder <strong>Continuum Archive</strong> in your notes folder.</li>
+<li>With the weekly jobs on, old session records and old copies move to <strong>Continuum Archive</strong> after two weeks. You can open that folder like any other.</li>
+<li>If one of these jobs did not run, Claude tells you in one line. You can also say: <strong>Are the jobs running?</strong> <strong>Turn off the weekly jobs.</strong> <strong>Turn on the weekly jobs.</strong> Or only for the move of old files: <strong>Stop moving old files.</strong></li>
 <li>Claude is told to read the whole note, and the notes that note points to, before it answers. When your notes do not hold the answer, it is told to say so and tell you where it looked.</li>
-<li>When Claude needs something from you, it asks one question at a time. That is one of your standing rules, in the note <strong>Working Agreements</strong>. You can change any of them.</li>
+<li>Claude starts with nine standing rules, in the note <strong>Working Agreements</strong>: short answers, one question at a time, one plan you agree to once, and so on. You can change any of them.</li>
+<li>The first time it needs to know, Claude asks you once what matters most to you right now and when you work. It keeps your answer on your start page.</li>
 </ul>
 <h2>Where your notes live</h2>
 <p>Continuum is built to keep your notes on your computer initially. If you have a drive or somewhere else to store them, such as Google Drive or OneDrive, you can move them there. That is up to you.</p>
@@ -118,6 +131,15 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 <li>Double-click <strong>Continuum Setup for Claude</strong> again. At the question <strong>Where should your notes folder live?</strong> type the address of the folder in its new place and press Enter. Answer the other questions the same way as the first time.</li>
 <li>Do the four steps in Part 4 again, so Claude opens the folder in its new place.</li>
 </ol>
+<h2>Updating to a newer version</h2>
+<ol>
+<li>Unzip the new Continuum zip file, the same way as in Part 1.</li>
+<li>In the new folder, double-click <strong>Continuum Setup for Claude</strong> and answer the questions. At the question <strong>Where should your notes folder live?</strong> give the notes folder you already use.</li>
+<li>Quit the Claude app completely and open it again, the same way as in step 1 of Part 4.</li>
+</ol>
+<p>The two weekly jobs, the update and the move of old files, start only after your yes. The setup asks for it with the question <strong>Turn on the two weekly jobs?</strong>, the same as in Part 3. The two light checks always run. If that question was never answered, Claude asks you in a chat, one yes or no question. When you do not answer, it asks again after a week, three times at most, and then leaves them off.</p>
+<p>Every question shows your answer of last time in [brackets]. Press Enter to keep it.</p>
+<p>Your notes stay exactly as they are. If your rules page is still the starter page of an older version, just as it came, the setup asks one more question: <strong>Use the nine new rules?</strong> With yes they take the place of the old ones, and the old page is kept whole in the folder <strong>Continuum Archive</strong>. If you changed anything on that page, it is yours: the setup does not ask and does not touch it.</p>
 <h2>If something does not work</h2>
 <ul>
 <li><strong>A box says "Smart App Control blocked a file that may be unsafe".</strong> The unzipped files still carry the mark Windows puts on files from the internet. Click <strong>Okay</strong>. Delete the folder that Extract All made (keep the zip file). Then do Part 1 again and tick <strong>Unblock</strong> in step 2, and double-click the setup file again. If Windows still blocks it, stop and send the exact words in the box to whoever gave you Continuum. Leave Smart App Control on.</li>

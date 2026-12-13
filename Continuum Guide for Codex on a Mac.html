@@ -77,6 +77,11 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 </li>
 <li><strong>What should this computer be called in your notes?</strong> Press Return to accept the suggestion.</li>
 <li><strong>Your time zone looks like ... Is that right?</strong> Press Return if it is right.</li>
+<li><strong>Turn on the two weekly jobs?</strong> They look after your notes by themselves: an update of what they say, and a move of old files to the folder <strong>Continuum Archive</strong>. Nothing is deleted, and the old version is always kept. Press Return to turn them on.
+<ul>
+<li>Two light checks always run: a daily look at the notes, and a look whether the jobs ran. They change nothing in your notes.</li>
+</ul>
+</li>
 <li>The window lists what will be set up, under <strong>Here is what will be set up:</strong>. One of its lines is <strong>Desktop shortcut: Continuum Notes</strong>. At <strong>Go ahead?</strong> press Return.</li>
 </ol>
 <p>The window then says <strong>Done. Continuum is set up</strong>. Under that it names the program folder, the settings folder, your notes folder and the Desktop shortcut. The program folder is the folder <strong>continuum</strong>, inside <strong>plugins</strong>, inside <strong>.codex</strong>, in your home folder. The settings folder is the folder <strong>codex</strong> inside <strong>.continuum</strong> in your home folder.</p>
@@ -103,10 +108,14 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 </ul>
 </li>
 <li>Go back to the chat screen. Above the message box you should see the name of your notes folder and the words <strong>This computer</strong>. In a small window you may see two small pictures there instead of the words: a folder and a laptop. If it does not say This computer, click it and pick <strong>This computer</strong>.</li>
-<li>Type this and send it: <strong>What are my standing rules?</strong> If the answer lists rules from your notes, Continuum is working.</li>
+<li>Type this and send it: <strong>What are my standing rules?</strong> If the answer says <strong>nine</strong> rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)
+<ul>
+<li>The answer names each rule in a few words. The whole rules are in the note <strong>Working Agreements</strong>.</li>
+</ul>
+</li>
 </ol>
 <h2>Part 6. Check it any time</h2>
-<p>Start the file <strong>Continuum Check for Codex.command</strong> from Terminal, the same way as the setup file in Part 3: type <strong>sh</strong> and one space, drag the file into the Terminal window, press <strong>Return</strong>. It changes nothing. It says <strong>Everything is in place</strong>, or it names what is missing and the one thing to do about it.</p>
+<p>Start the file <strong>Continuum Check for Codex.command</strong> from Terminal, the same way as the setup file in Part 3: type <strong>sh</strong> and one space, drag the file into the Terminal window, press <strong>Return</strong>. It changes nothing. It says <strong>Everything is in place</strong>, or it names what is missing and the one thing to do about it. Below that it lists the jobs that look after your notes, each with the last time it ran.</p>
 <hr>
 <h2>Using it day to day</h2>
 <ul>
@@ -115,9 +124,12 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 <li>Your notes are plain files in your notes folder. Double-click <strong>Continuum Notes</strong> on your Desktop to open it. You can open and edit the notes yourself.</li>
 <li>When Codex is about to delete, move or rewrite a note, it stops and asks you yes or no first, in the chat. After your yes it goes on. A copy of the note is kept before anything changes, in the folder <strong>.backups</strong> inside your notes folder.</li>
 <li>A yes to a delete covers deletes in your notes for one hour.</li>
-<li>When a note grows too large, Codex tells you and offers to split it into smaller notes. Nothing is ever shortened or thrown away.</li>
+<li>Your notes stay in order by themselves. Once a day Continuum checks them. When you turned on the two weekly jobs, once a week Codex corrects old facts, joins notes that say the same thing and makes a short page of a note that has grown too long. Nothing is thrown away: the whole old note goes to the folder <strong>Continuum Archive</strong> in your notes folder.</li>
+<li>With the weekly jobs on, old session records and old copies move to <strong>Continuum Archive</strong> after two weeks. You can open that folder like any other.</li>
+<li>If one of these jobs did not run, Codex tells you in one line. You can also say: <strong>Are the jobs running?</strong> <strong>Turn off the weekly jobs.</strong> <strong>Turn on the weekly jobs.</strong> Or only for the move of old files: <strong>Stop moving old files.</strong></li>
 <li>Codex is told to read the whole note, and the notes that note points to, before it answers. When your notes do not hold the answer, it is told to say so and tell you where it looked.</li>
-<li>When Codex needs something from you, it asks one question at a time. That is one of your standing rules, in the note <strong>Working Agreements</strong>. You can change any of them.</li>
+<li>Codex starts with nine standing rules, in the note <strong>Working Agreements</strong>: short answers, one question at a time, one plan you agree to once, and so on. You can change any of them.</li>
+<li>The first time it needs to know, Codex asks you once what matters most to you right now and when you work. It keeps your answer on your start page.</li>
 </ul>
 <p><strong>One thing to know:</strong></p>
 <ul>
@@ -133,6 +145,15 @@ code{background:var(--code);border-radius:4px;padding:0.1em 0.3em;font-size:0.95
 <li>Do the six steps in Part 5 again, so Codex opens the folder in its new place.</li>
 </ol>
 <p><strong>Continuum Notes</strong> on your Desktop then opens the folder in its new place. If you set up Continuum for a second app on this Mac and give it a different notes folder, Continuum Notes opens the newest one.</p>
+<h2>Updating to a newer version</h2>
+<ol>
+<li>Unzip the new Continuum zip file, the same way as in Part 2.</li>
+<li>Start <strong>Continuum Setup for Codex.command</strong> from the new folder in Terminal, the same way as in Part 3, and answer the questions. At the question <strong>Where should your notes folder live?</strong> give the notes folder you already use.</li>
+<li>Quit the ChatGPT app and open it again, the same way as in step 1 of Part 5.</li>
+</ol>
+<p>The two weekly jobs, the update and the move of old files, start only after your yes. The setup asks for it with the question <strong>Turn on the two weekly jobs?</strong>, the same as in Part 4. The two light checks always run. If that question was never answered, Codex asks you in a chat, one yes or no question. When you do not answer, it asks again after a week, three times at most, and then leaves them off.</p>
+<p>Every question shows your answer of last time in [brackets]. Press Return to keep it.</p>
+<p>Your notes stay exactly as they are. If your rules page is still the starter page of an older version, just as it came, the setup asks one more question: <strong>Use the nine new rules?</strong> With yes they take the place of the old ones, and the old page is kept whole in the folder <strong>Continuum Archive</strong>. If you changed anything on that page, it is yours: the setup does not ask and does not touch it.</p>
 <h2>If something does not work</h2>
 <ul>
 <li><strong>A box says the file "cannot be opened because it is from an unidentified developer".</strong> The file was double-clicked. Click <strong>OK</strong>, then start the file from Terminal, as in Part 3.</li>

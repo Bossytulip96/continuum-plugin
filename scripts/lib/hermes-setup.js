@@ -84,7 +84,7 @@ function run(argv, setup) {
     const saved = JSON.parse(fs.readFileSync(c.configPath, 'utf8'));
     saved.inject = { ...(saved.inject || {}), digests };
     C.validate(saved, c.configPath);
-    fs.writeFileSync(c.configPath, JSON.stringify(saved, null, 2) + '\n', 'utf8');
+    C.writeJson(c.configPath, saved);
   }
   const aside = moveAside(home);
   const dest = installed(home);
@@ -105,7 +105,7 @@ function run(argv, setup) {
       (limit ? ' (it is ' + limit + ' now).' : '.'));
   }
   steps.push('Restart the Hermes gateway and the dashboard.');
-  steps.push('Ask "What are my standing rules?" If the answer quotes your vault, Continuum is working.');
+  steps.push('Ask "What are my standing rules?" If the answer says nine rules from your vault, Continuum is working. (Notes from an older version keep their own number of rules.)');
   console.log('Steps left:');
   steps.forEach((s, i) => console.log((i + 1) + '. ' + s));
 }

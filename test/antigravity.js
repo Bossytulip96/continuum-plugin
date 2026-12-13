@@ -153,11 +153,13 @@ try {
     assert.deepEqual(invoke('the blue widget please', 8, 2), {});
     // A new turn that the person did not start (a system message): the text is the old one, nothing is loaded again.
     assert.deepEqual(invoke('the blue widget please', 11, 0), {});
-    // The person sends the same text again: one more message in the transcript, so it is loaded again, once.
+    // The person sends the same text again: one more message in the transcript, so it is routed again, once. The note
+    // was handed over in this conversation already, so one line says so; another conversation gets its text.
+    const again = /^\[continuum\] Already loaded earlier in this conversation: Knowledge\/Ag Topic\.md\. If you do not see the text of one of them above, open the file\.$/;
     said();
-    assert.match(steps(invoke('the blue widget please', 14, 0)), /AG BODY/);
+    assert.match(steps(invoke('the blue widget please', 14, 0)), again);
     assert.deepEqual(invoke('the blue widget please', 17, 1), {});
-    assert.match(steps(invoke('another blue widget question', 20, 0)), /AG BODY/);
+    assert.match(steps(invoke('another blue widget question', 20, 0)), again);
     assert.deepEqual(invoke('', 23, 0), {});
     const st = { lastHash: A.hash('x'), userInputs: 1 };
     assert.equal(A.isNewMessage(st, { lastUserInput: 'x', invocationNum: 0 }, 1), false);

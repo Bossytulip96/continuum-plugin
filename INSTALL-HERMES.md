@@ -5,13 +5,13 @@ The same package runs under Hermes. Hermes loads a small Python adapter (`hermes
 ## One step
 
 ```powershell
-node "<package folder>\scripts\setup.js" --host hermes --hermes-home "<Hermes home folder>" --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask --allow-folder no --digests summary
+node "<package folder>\scripts\setup.js" --host hermes --hermes-home "<Hermes home folder>" --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask --allow-folder no --digests summary --jobs yes
 ```
 
 On a Mac the same command is typed in Terminal, with the Mac's folder names:
 
 ```sh
-node "<package folder>/scripts/setup.js" --host hermes --hermes-home "$HOME/.hermes" --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask --allow-folder no --digests summary
+node "<package folder>/scripts/setup.js" --host hermes --hermes-home "$HOME/.hermes" --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask --allow-folder no --digests summary --jobs yes
 ```
 
 Options: `--node "<path to node>"` (default: the node that runs setup), `--digests full` to load the full text of the five newest session digests at the start instead of one line each.
@@ -22,12 +22,16 @@ It writes:
 - The vault templates, only if the vault folder is empty.
 - `<Hermes home>\plugins\continuum\` (plugin.yaml, `__init__.py`) and `continuum.json` next to them, which tells the adapter where the package, node and the config are. An adapter already there is first moved to `<Hermes home>\backups\plugins\continuum-<time>\`.
 
+`--jobs yes` turns on the two weekly jobs that look after the notes by themselves: a memory update, and a move of old files to `Continuum Archive`. `--jobs no` leaves them off. Two light checks (a daily look at the notes, and a look whether the jobs ran) always run and change nothing in the notes. Without the option the two weekly jobs wait for your yes: Hermes asks you one question in a chat, again after a week when you do not answer, and three times at most. Nothing is registered with a scheduler: the plain jobs that are due run after a reply, and once a week the start text asks Hermes to bring the notes up to date. README.md (Jobs) says what each one does; `node "<package folder>/scripts/jobs.js" --host hermes --status` shows when each last ran, and in place of `--status`, `--off weekly` turns both weekly jobs off, `--off cleanup` only the move of old files, and `--on` turns them on again.
+
+Coming from an older version: put the new package folder in place of the old one and run setup again, so Hermes gets the adapter of the same version. The notes folder is never changed by an update, and the weekly jobs stay off until you say yes to them. When your rules page still has the starter rules of an older version exactly as they came, setup says so; run it again with `--new-rules yes` and the nine new ones take their place, with the old page kept whole in `Continuum Archive`. README.md (Coming from an older version) says how to take over the new rules and the two new skill notes by hand.
+
 It does not edit Hermes's `config.yaml`. It prints the steps left:
 
 1. Turn the plugin on: `hermes plugins enable continuum`. On Hermes Agent 0.23.1 the running gateway picks the plugin up at once and says so. On 0.23.3, with no gateway running, the answer was "Plugin continuum enabled." If that command is missing or fails on your install, add `continuum` under `plugins:` `enabled:` in Hermes's config.yaml by hand. Skipped when it is already there.
 2. With `--digests full`: raise `hooks.output_spill.max_chars` to at least 100000, or Hermes cuts the start context.
 3. Restart the Hermes gateway and the dashboard.
-4. Ask "What are my standing rules?" If the answer quotes your vault, Continuum is working.
+4. Ask "What are my standing rules?" If the answer says nine rules from your vault, Continuum is working. (Notes from an older version keep their own number of rules.)
 
 ## Check
 
@@ -64,6 +68,8 @@ Gate answers: ask becomes Hermes's own Yes/No approval card (`rule_key` `continu
 
 ## Limits
 
+- Version 0.9.0 (each note once per conversation, the jobs, the nine starter rules) was tested with the adapter and the Node scripts, not yet in a real Hermes. The tests below are of earlier versions, which started with twelve rules.
+- Hermes tells a plugin nothing when it compresses a long chat. Continuum then still counts a note as loaded; the line it gives says to open the file when the text is no longer there.
 - Tools other than `terminal`, `write_file` and `patch` are not classified unless they are named `mcp__<server>__<action>`; the mail, outside-system and money gates depend on tool names Hermes may not use.
 - The exact `patch` argument shape is not known; an unknown shape is copied and allowed, never asked.
 - The install, the check and step 1 were run on a real Hermes Agent (0.23.1 and 0.23.2, Windows, 2026-11-18), and so were the loading hooks: in `hermes chat` the start page and the rules note were loaded, the twelve rules came back, and a session record was written to Log/sessions when the chat ended. The gate ran there too: a delete and a real split of a large note each brought Hermes's approval card with the reason that starts with [continuum]; Deny stopped the command, and Allow once let it run with a copy kept first. A linked note, a search with no lookup word and the split itself gave the right answers.

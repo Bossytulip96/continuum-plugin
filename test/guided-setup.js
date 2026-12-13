@@ -38,7 +38,7 @@ function step(name, fn) { const env = fresh(); try { fn(env); } finally { fs.rmS
   checks++; console.log('PASS guided ' + checks + ': ' + name); }
 try {
   step('happy path with every default: permanent copy, config, notes with 13 templates, hooks on the copy, AGENTS.md, Desktop shortcut, six steps', env => {
-    const r = guided(env, ['Sample Person', '', '', '', '']);
+    const r = guided(env, ['Sample Person', '', '', '', '', '']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const perm = path.join(temp, '.codex', 'plugins', 'continuum');
     const vault = notes();
@@ -69,7 +69,7 @@ try {
     assert.match(r.stdout, new RegExp('The guide is here: .*[\\\\/]Continuum Guide for Codex' + GUIDE + '\\.html\\r?\\n'));
     // A second run (from the permanent copy now) changes no byte of the hooks file and keeps the vault.
     const before = fs.readFileSync(path.join(vault, '.codex', 'hooks.json'));
-    const again = guided(env, ['Sample Person', '', '', '', ''], [], path.join(perm, 'scripts', 'guided-setup.js'));
+    const again = guided(env, ['Sample Person', '', '', '', '', ''], [], path.join(perm, 'scripts', 'guided-setup.js'));
     assert.equal(again.status, 0, again.stdout); assert.match(again.stdout, /already in/); assert.match(again.stdout, /existing Continuum notes folder/);
     assert(fs.readFileSync(path.join(vault, '.codex', 'hooks.json')).equals(before));
   });
@@ -77,7 +77,7 @@ try {
     const foreign = path.join(temp, 'Busy Folder');
     fs.mkdirSync(foreign); fs.writeFileSync(path.join(foreign, 'other.txt'), 'x');
     const chosen = path.join(temp, 'Notes Here');
-    const r = guided(env, ['Sample Person', '"' + foreign + '"', '"' + chosen + '"', 'my-pc', 'n', 'Mars/Olympus', 'Europe/London', '']);
+    const r = guided(env, ['Sample Person', '"' + foreign + '"', '"' + chosen + '"', 'my-pc', 'n', 'Mars/Olympus', 'Europe/London', '', '']);
     assert.equal(r.status, 0, r.stdout);
     assert.match(r.stdout, /already holds other files/); assert.match(r.stdout, /not a time zone this computer knows/);
     assert.deepEqual(fs.readdirSync(foreign), ['other.txt']);
@@ -91,7 +91,7 @@ try {
     fs.mkdirSync(path.join(vault, 'Knowledge'));
     fs.writeFileSync(path.join(vault, 'Knowledge', 'Working Agreements.md'), '## Standing rules\n1. Mine.\n');
     const before = snapshot(vault);
-    const r = guided(env, ['Sample Person', vault, '', '', '']);
+    const r = guided(env, ['Sample Person', vault, '', '', '', '']);
     assert.equal(r.status, 0, r.stdout);
     const after = snapshot(vault);
     for (const [f, bytes] of Object.entries(before)) assert.equal(after[f], bytes, f);
@@ -99,11 +99,11 @@ try {
   });
   step('n at "Go ahead?" changes nothing at all', env => {
     const before = tree(temp);
-    const r = guided(env, ['Sample Person', '', '', '', 'n']);
+    const r = guided(env, ['Sample Person', '', '', '', '', 'n']);
     assert.match(r.stdout, /Nothing was changed\./); assert.deepEqual(tree(temp), before);
   });
   step('--check: plain verdict when complete, the Trust step when Codex has no trust entries; --remove needs YES', env => {
-    guided(env, ['Sample Person', '', '', '', '']);
+    guided(env, ['Sample Person', '', '', '', '', '']);
     const vault = notes();
     const hooksFile = path.join(vault, '.codex', 'hooks.json');
     fs.writeFileSync(path.join(temp, '.codex', 'config.toml'), 'model = "x"\n');
@@ -113,7 +113,7 @@ try {
       .flatMap(([e, gs]) => gs.flatMap((g, i) => g.hooks.map((_, j) => "[hooks.state.'" + hooksFile + ':' + e + ':' + i + ':' + j + "']\ntrusted_hash = \"x\"\n")));
     fs.writeFileSync(path.join(temp, '.codex', 'config.toml'), events.join('\n'));
     r = guided(env, [], ['--check']);
-    assert.equal(r.stdout.trim(), 'Everything is in place.');
+    assert.match(r.stdout, /^Everything is in place\.\n\nThe jobs that look after your notes:\n(?: {2}- .+\n){4}$/);
     const mine = JSON.parse(fs.readFileSync(hooksFile, 'utf8'));
     mine.hooks.Stop.push({ hooks: [{ type: 'command', command: 'echo other' }] });
     fs.writeFileSync(hooksFile, JSON.stringify(mine));
@@ -130,13 +130,13 @@ try {
     const vault = path.join(temp, 'Notes');
     fs.mkdirSync(path.join(temp, '.continuum', 'codex'), { recursive: true });
     fs.writeFileSync(path.join(temp, '.continuum', 'codex', 'config.json'), '{broken');
-    const r = guided(env, ['Sample Person', vault, '', '', '']);
+    const r = guided(env, ['Sample Person', vault, '', '', '', '']);
     assert.equal(r.status, 1);
     assert.match(r.stdout, /Something did not work: Setting up the notes folder and the Codex hooks did not work\.\nNothing else was changed after that point\. The technical details are in .*guided-setup\.log/);
     assert(fs.readFileSync(path.join(temp, '.continuum', 'codex', 'guided-setup.log'), 'utf8').length > 0);
   });
   step('the notes folder moved by hand, then setup again with the new address: everything follows, notes untouched', env => {
-    guided(env, ['Sample Person', '', '', '', '']);
+    guided(env, ['Sample Person', '', '', '', '', '']);
     const perm = path.join(temp, '.codex', 'plugins', 'continuum');
     const oldVault = notes();
     fs.writeFileSync(path.join(oldVault, 'notes-and-ideas', 'Move marker.md'), '# Move marker\nWritten before the move.\n');
@@ -144,7 +144,7 @@ try {
     const newVault = path.join(temp, 'Cloud Folder', 'Continuum');
     fs.mkdirSync(path.dirname(newVault)); fs.renameSync(oldVault, newVault);
     assert.match(guided(env, [], ['--check'], path.join(perm, 'scripts', 'guided-setup.js')).stdout, /notes folder or its START HERE\.md file is missing/);
-    const r = guided(env, ['Sample Person', newVault, '', '', ''], [], path.join(perm, 'scripts', 'guided-setup.js'));
+    const r = guided(env, ['Sample Person', newVault, '', '', '', ''], [], path.join(perm, 'scripts', 'guided-setup.js'));
     assert.equal(r.status, 0, r.stdout); assert.match(r.stdout, /existing Continuum notes folder\. It will be kept as it is/);
     const cfg = JSON.parse(fs.readFileSync(path.join(temp, '.continuum', 'codex', 'config.json'), 'utf8'));
     assert.equal(path.resolve(cfg.vault), newVault);
@@ -161,7 +161,7 @@ try {
   });
   step('a Desktop that cannot be made: setup still succeeds and says nothing about a shortcut', env => {
     fs.writeFileSync(path.join(temp, 'a-file'), 'x');
-    const r = guided({ ...env, CONTINUUM_DESKTOP: path.join(temp, 'a-file', 'Desktop') }, ['Sample Person', '', '', '', '']);
+    const r = guided({ ...env, CONTINUUM_DESKTOP: path.join(temp, 'a-file', 'Desktop') }, ['Sample Person', '', '', '', '', '']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert(!r.stdout.includes('Desktop shortcut: Continuum Notes (opens'), r.stdout);
     assert(!fs.existsSync(path.join(temp, 'a-file', 'Desktop')));
@@ -202,7 +202,7 @@ try {
   function claudeSetup(env) {
     fs.mkdirSync(path.join(temp, '.claude'));
     fs.writeFileSync(path.join(temp, '.claude', 'settings.json'), JSON.stringify(foreign));
-    return claude(env, ['Sample Person', '', '', '', '']);
+    return claude(env, ['Sample Person', '', '', '', '', '']);
   }
   step('claude: happy path from piped answers: program copy, config, notes, hooks merged into settings.json, Done, four steps', env => {
     const r = claudeSetup(env);
@@ -217,10 +217,13 @@ try {
     assert.match(cfg.machine, /-claude$/); assert.equal(path.resolve(cfg.vault), vault);
     assert(fs.existsSync(path.join(vault, 'START HERE.md')) && !fs.existsSync(path.join(vault, '.codex')));
     const data = settingsOf();
-    assert.deepEqual(data.enabledPlugins, foreign.enabledPlugins); assert.deepEqual(data.permissions.allow, foreign.permissions.allow);
+    assert.deepEqual(data.enabledPlugins, foreign.enabledPlugins); 
+    assert.deepEqual(data.permissions.allow, [...foreign.permissions.allow, require('../scripts/lib/claude-allow').rule(vault)], 'the yes to the jobs adds one rule, for the notes folder');
+    assert.deepEqual(cfg.jobs, { memory: true, cleanup: true });
+    assert.match(r.stdout, /Two weekly jobs can look after your notes, and the Claude app's own memory of the project, by themselves: an update of what they say, and a move of old files to the folder Continuum Archive\. Nothing is deleted.*\(Two light checks always run: .*\)\n?With yes, Claude may also change files in your notes folder without asking each time\. It still asks before it deletes or moves one\.\n\nTurn on the two weekly jobs\? \(Y\/n\)/);
     assert.deepEqual(data.permissions.additionalDirectories, [vault]); assert.deepEqual(data.hooks.Stop[0], foreign.hooks.Stop[0]);
     const args = ourArgs(data);
-    assert.equal(args.length, 6); for (const a of args) assert(a.startsWith(perm.split(path.sep).join('/') + '/scripts/') && fs.existsSync(a), a);
+    assert.equal(args.length, 26); for (const a of args) assert(a.startsWith(perm.split(path.sep).join('/') + '/scripts/') && fs.existsSync(a), a);
     assert(r.stdout.includes('And it changes Claude\'s own settings file'), 'the opening says Claude\'s settings file changes');
     assert.match(r.stdout, /Done\. Continuum is set up:/); assert.match(r.stdout, /Copy of it as it was: /);
     assert.match(r.stdout, /4 steps are left, in the Claude app:/);
@@ -228,7 +231,7 @@ try {
     assert.match(r.stdout, new RegExp('The guide is here: .*[\\\\/]\\.continuum[\\\\/]program[\\\\/]Continuum Guide for Claude' + GUIDE + '\\.html\\r?\\n'));
     assert(!fs.existsSync(path.join(temp, '.codex')), 'nothing for Codex');
     const before = fs.readFileSync(path.join(temp, '.claude', 'settings.json'));
-    const again = claude(env, ['Sample Person', '', '', '', ''], [], path.join(perm, 'scripts', 'guided-setup.js'));
+    const again = claude(env, ['Sample Person', '', '', '', '', ''], [], path.join(perm, 'scripts', 'guided-setup.js'));
     assert.equal(again.status, 0, again.stdout); assert.match(again.stdout, /already in/);
     assert(fs.readFileSync(path.join(temp, '.claude', 'settings.json')).equals(before), 'second run rewrites nothing');
   });
@@ -236,24 +239,33 @@ try {
     claudeSetup(env);
     const file = path.join(temp, '.claude', 'settings.json');
     let r = claude(env, [], ['--check']);
-    assert.equal(r.stdout.trim(), 'Everything is in place.');
+    assert.match(r.stdout, /^Everything is in place\.\n\nThe jobs that look after your notes:\n(?: {2}- .+\n){4}$/);
     const before = fs.readFileSync(file, 'utf8');
     r = claude(env, [''], ['--remove']);
     assert.match(r.stdout, /Nothing was changed/); assert.equal(fs.readFileSync(file, 'utf8'), before);
     r = claude(env, ['YES'], ['--remove']);
-    assert.match(r.stdout, /removes only Continuum's hook lines from Claude's settings file/);
+    assert.match(r.stdout, /removes only Continuum's lines from Claude's settings file/);
     assert.match(r.stdout, /Done\. The Claude app will no longer run Continuum\. Your notes and settings are still there\./);
     const data = settingsOf();
+    assert.deepEqual(data.permissions.allow, foreign.permissions.allow, 'the rule for the notes folder is gone again');
     assert.deepEqual(data.hooks, foreign.hooks); assert.deepEqual(data.enabledPlugins, foreign.enabledPlugins);
     assert(fs.existsSync(path.join(notes(), 'START HERE.md')) && fs.existsSync(path.join(temp, '.continuum', 'config.json')));
     r = claude(env, [], ['--check']);
     assert.match(r.stdout, /Not everything is in place yet:\n  - Claude's settings file is missing Continuum's hook lines[\s\S]*"Continuum Setup for Claude" again/);
     assert.match(claude(env, ['YES'], ['--remove']).stdout, /no Continuum hook lines to remove/);
   });
+  step('claude: an update takes out of the program folder what the new version no longer has, and nothing else', env => {
+    claudeSetup(env);
+    const perm = path.join(temp, '.continuum', 'program');
+    for (const f of ['scripts/proposal.js', 'vault-skeleton/Log/proposals.md', 'my-own.txt']) fs.writeFileSync(path.join(perm, f), 'old');
+    assert.equal(claude(env, ['Sample Person', '', '', '', '', '']).status, 0);
+    assert(!fs.existsSync(path.join(perm, 'scripts', 'proposal.js')) && !fs.existsSync(path.join(perm, 'vault-skeleton', 'Log', 'proposals.md')));
+    assert(fs.existsSync(path.join(perm, 'my-own.txt')) && fs.existsSync(path.join(perm, 'scripts', 'jobs.js')));
+  });
   step('claude: a settings.json that is not valid JSON is left alone and the failure is one plain sentence', env => {
     fs.mkdirSync(path.join(temp, '.claude'));
     fs.writeFileSync(path.join(temp, '.claude', 'settings.json'), '{ not json');
-    const r = claude(env, ['Sample Person', '', '', '', '']);
+    const r = claude(env, ['Sample Person', '', '', '', '', '']);
     assert.equal(r.status, 1, r.stdout);
     assert.match(r.stdout, /Something did not work: Claude's settings file could not be read, so it was left alone and Continuum's hook lines were not added\.\n.*guided-setup\.log/);
     assert.equal(fs.readFileSync(path.join(temp, '.claude', 'settings.json'), 'utf8'), '{ not json');

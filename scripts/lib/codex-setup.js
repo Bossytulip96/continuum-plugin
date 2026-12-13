@@ -101,7 +101,7 @@ const NEXT = ['Five steps left, in the Codex app:',
   '2. File > Open Folder, and choose your vault folder.',
   '3. Settings > Hooks, find your vault folder, and click Trust all.',
   '4. At the message box, pick "On your computer" (the cloud or computer icon at the right end). Codex remembers it.',
-  '5. Ask "What are my standing rules?" If the answer quotes your vault, Continuum is working.'];
+  '5. Ask "What are my standing rules?" If the answer says nine rules from your vault, Continuum is working. (Notes from an older version keep their own number of rules.)'];
 function parse(args) {
   const rest = [];
   let hooks = 'project';

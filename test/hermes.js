@@ -120,11 +120,15 @@ try {
     assert(!/Standing rules[\s\S]*pattern: working-agreements/.test(full), 'frontmatter stripped');
     const count = () => Number(V.readFm(fs.readFileSync(rulesFile, 'utf8')).times_used);
     const before = count();
+    const given = /^\[continuum\] Already loaded earlier in this conversation: Knowledge\/Working Agreements\.md\./;
     const first = hook('prompt-route', { session_id: 'r1', hook_event_name: 'UserPromptSubmit', prompt: 'show the working agreements' }).hookSpecificOutput.additionalContext;
-    assert.match(first, /Working Agreements\.md --- \(already loaded in full/); assert(!first.includes('PLAN RULE TEXT'));
-    assert.equal(count(), before + 1);
+    assert.match(first, given); assert(!first.includes('PLAN RULE TEXT'));
+    assert.equal(count(), before, 'a note that was not opened again is not counted');
     const later = hook('prompt-route', { session_id: 'r1', hook_event_name: 'UserPromptSubmit', prompt: 'the working agreements again' }).hookSpecificOutput.additionalContext;
-    assert.match(later, /PLAN RULE TEXT/);
+    assert.match(later, given);
+    fs.writeFileSync(rulesFile, fs.readFileSync(rulesFile, 'utf8') + 'ONE MORE\n');
+    const changed = hook('prompt-route', { session_id: 'r1', hook_event_name: 'UserPromptSubmit', prompt: 'the working agreements once more' }).hookSpecificOutput.additionalContext;
+    assert.match(changed, /Working Agreements\.md \(changed since then, so open the file again\)/);
     fs.unlinkSync(rulesFile);
     assert.match(start('r2'), /\[continuum\] Standing rules\n\nKnowledge\/Working Agreements\.md was not found/);
     fs.writeFileSync(rulesFile, skeleton);

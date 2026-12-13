@@ -23,13 +23,13 @@ Pick one of the three. Do not use more than one, or every hook runs twice.
 For either plugin way:
 
 ```powershell
-node "$env:USERPROFILE\continuum\scripts\setup.js" --host antigravity --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask
+node "$env:USERPROFILE\continuum\scripts\setup.js" --host antigravity --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask --jobs yes
 ```
 
 On a Mac:
 
 ```sh
-node ~/continuum/scripts/setup.js --host antigravity --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask
+node ~/continuum/scripts/setup.js --host antigravity --person "<your name>" --vault "<absolute vault folder>" --machine "<machine label>" --timezone "America/New_York" --autonomy ask --jobs yes
 ```
 
 For the global way, add `--hooks global` at the end of the same line.
@@ -42,11 +42,15 @@ It writes:
 
 Setup never copies or installs the plugin folder and never touches Antigravity's `config.json`.
 
+`--jobs yes` turns on the two weekly jobs that look after the notes by themselves: a memory update, and a move of old files to `Continuum Archive`. `--jobs no` leaves them off. Two light checks (a daily look at the notes, and a look whether the jobs ran) always run and change nothing in the notes. Without the option the two weekly jobs wait for your yes: Antigravity asks you one question in a chat, again after a week when you do not answer, and three times at most. Nothing is registered with a scheduler: the plain jobs that are due run after a reply, and once a week the start text asks Antigravity to bring the notes up to date. README.md (Jobs) says what each one does; `node "<plugin folder>/scripts/jobs.js" --host antigravity --status` shows when each last ran, and in place of `--status`, `--off weekly` turns both weekly jobs off, `--off cleanup` only the move of old files, and `--on` turns them on again.
+
+Coming from an older version: put the new plugin folder in place of the old one and run setup again (with the double-click setup: run the setup file again, which does both). The notes folder is never changed by an update, and the weekly jobs stay off until you say yes to them. When your rules page still has the starter rules of an older version exactly as they came, setup says so; run it again with `--new-rules yes` and the nine new ones take their place, with the old page kept whole in `Continuum Archive`. README.md (Coming from an older version) says how to take over the new rules and the two new skill notes by hand.
+
 ## 4. The three steps setup prints
 
 1. Quit Antigravity completely and open it again.
 2. Open your vault folder as the workspace.
-3. Ask "What are my standing rules?" If the answer quotes your vault, Continuum is working.
+3. Ask "What are my standing rules?" If the answer says nine rules from your vault, Continuum is working. (Notes from an older version keep their own number of rules.)
 
 With the plugin for every folder, or with global hooks, step 2 can be skipped: Continuum also answers in a chat that has no folder open. Antigravity then asks for its own permission the first time that chat reads or writes a file in the vault.
 
@@ -83,9 +87,9 @@ Takes only the `continuum` group out of the global hooks file (dated copy first;
 ## How it works
 
 - Start of a chat: the start page, standing rules and recent session digests go in as one system message.
-- Each message: the notes that match it go in as one system message, once per message (Antigravity calls the hook before every model call).
+- Each message: the notes that match it go in as one system message, once per message (Antigravity calls the hook before every model call), and each note once per conversation. A later match gives one line that says it is already there, and to open the file when its text is gone, because Antigravity does not tell Continuum when it shortens a long conversation.
 - Each tool call: the gate answers. A risky call brings up Antigravity's own permission prompt, set to always ask, so an earlier "Always Allow" cannot skip it. Money is always refused. A note is copied into `.backups` before it is written.
-- End of a turn: the session digest in `Log/sessions/` is updated.
+- End of a turn: the session digest in `Log/sessions/` is updated, and the plain jobs that are due run.
 
 ## Known limits
 
@@ -122,6 +126,7 @@ Not tested on a Mac:
 
 Not yet seen on the real app:
 
+- Version 0.9.0 (each note once per conversation, the jobs, the nine starter rules): tested with the hook scripts only.
 - Installing through Antigravity's own plugin install command or its Marketplace: the folder was copied by hand.
 - With the one-workspace way, the Customizations page listed Continuum on one computer and not on the other. The rule file was asked for, and had loaded, on the one that listed it.
 - The Antigravity IDE and the Antigravity command line: only the App was run.
@@ -132,5 +137,6 @@ Known limits:
 - A turn that the person did not start (a message from another agent, a timer) keeps the text of the person's last message, so no note is loaded for it.
 - A browser tool call, or a tool that matches no gate rule, is not asked about, as on the other hosts.
 - Antigravity runs commands in its own way, apart from Continuum. In the test a delete that was answered Yes ran and was then refused by Windows ("Access is denied"), while the same delete from an ordinary PowerShell window worked. Continuum cannot change that.
+- In a chat with no folder open, a delete written as a path that climbs out of Antigravity's own program folder into the notes is not asked about (global hooks way only; tested 2026-12-04).
 
 Turn on `"debug": true` in the config for a first run on a new Antigravity version, so `hook-inputs.log` shows what Antigravity actually sends.

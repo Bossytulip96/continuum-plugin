@@ -1,37 +1,14 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const C = require('./lib/config');
+const allowed = require('./lib/claude-allow');
 
-// A yes to the sixth question: add the vault to the folders Claude Code reads without
-// asking (permissions.additionalDirectories in its user settings). Nothing else changes.
-function allowFolder(c) {
-  const dir = process.env.CLAUDE_CONFIG_DIR || path.join(process.env.USERPROFILE || os.homedir(), '.claude');
-  const file = path.join(path.resolve(C.normalize(dir)), 'settings.json');
-  const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-  const key = v => { const p = path.resolve(C.normalize(v)); return process.platform === 'win32' ? p.toLowerCase() : p; };
-  let data = null;
-  try { data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '').trim() || '{}') : {}; } catch (_) { /* left alone below */ }
-  const list = plain(data) && (data.permissions === undefined || plain(data.permissions))
-    ? (data.permissions || {}).additionalDirectories ?? [] : null;
-  if (!Array.isArray(list)) return 'Not added: ' + file + ' could not be read as Claude Code settings, so it was left alone.';
-  if (list.some(v => typeof v === 'string' && key(v) === key(c.vault))) return 'Claude Code already allows the vault folder (' + file + ').';
-  if (fs.existsSync(file)) fs.copyFileSync(file, C.configFile(c, 'claude-settings-before.json'));
-  data.permissions = { ...(data.permissions || {}), additionalDirectories: [...list, c.vault] };
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.' + process.pid + '.tmp';
-  // wx: never write through a file or link that is already sitting at the temporary name.
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
-  fs.renameSync(tmp, file);
-  return 'Added the vault to Claude Code\'s allowed folders (' + file + '). The file as it was is kept at ' +
-    C.configFile(c, 'claude-settings-before.json') + '.';
-}
 function setup(args) {
   const answers = {};
   for (let i = 0; i < args.length; i += 2) {
-    if (!/^--(person|vault|machine|timezone|autonomy|allow-folder)$/.test(args[i]) || args[i + 1] === undefined) {
-      throw new Error('Use --person --vault --machine --timezone --autonomy --allow-folder with one value each');
+    if (!/^--(person|vault|machine|timezone|autonomy|allow-folder|jobs|new-rules)$/.test(args[i]) || args[i + 1] === undefined) {
+      throw new Error('Use --person --vault --machine --timezone --autonomy --allow-folder --jobs --new-rules with one value each');
     }
     if (answers[args[i].slice(2)] !== undefined) throw new Error('Duplicate setup argument');
     answers[args[i].slice(2)] = args[i + 1];
@@ -44,13 +21,23 @@ function setup(args) {
   if (allow !== 'yes' && allow !== 'no') {
     throw new Error('Missing --allow-folder: ask the sixth setup question, then pass yes or no');
   }
+  // The two weekly jobs (lib/jobs.js). Left out, the config keeps what it says about them; when it says nothing, they
+  // stay off and the person is asked in a session. The two light checks are not part of the question: they run.
+  const jobs = answers.jobs === undefined ? null : String(answers.jobs).toLowerCase();
+  delete answers.jobs;
+  if (jobs !== null && jobs !== 'yes' && jobs !== 'no') throw new Error('Use --jobs yes or no');
+  // Untouched starter rules of an older version (lib/starter.js): yes puts the new ones in their place.
+  const rules = answers['new-rules'] === undefined ? null : String(answers['new-rules']).toLowerCase();
+  delete answers['new-rules'];
+  if (rules !== null && rules !== 'yes' && rules !== 'no') throw new Error('Use --new-rules yes or no');
   const file = C.configPath();
   let previous = {};
   if (fs.existsSync(file)) previous = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
   const c = C.validate({ version: 1, gates: { 'vendor-write': true, 'email-send': true,
     'vault-delete': true, 'system-change': true, money: 'never' },
     inject: { startPage: 'START HERE.md', maxNoteChars: 25000, maxNotesPerPrompt: 3 },
-    digests: true, quietHours: null, ...previous, ...answers }, file);
+    digests: true, quietHours: null, ...previous, ...answers,
+    ...(jobs === null ? {} : { jobs: { ...(previous.jobs || {}), ...Object.fromEntries(C.WEEKLY.map(n => [n, jobs === 'yes'])) } }) }, file);
   fs.mkdirSync(c.vault, { recursive: true });
   const empty = fs.readdirSync(c.vault).length === 0;
   const created = [];
@@ -75,19 +62,30 @@ function setup(args) {
   }
   const { configPath, configDir, ...saved } = c;
   fs.mkdirSync(configDir, { recursive: true });
-  fs.writeFileSync(C.configFile(c, path.basename(file)), JSON.stringify(saved, null, 2) + '\n', 'utf8');
+  // A yes to the weekly jobs in a notes folder that is in use counts from today, not from the first day of use.
+  const fresh = C.WEEKLY.filter(n => jobs === 'yes' && !created.length && (previous.jobs || {})[n] !== true);
+  if (fresh.length) require('./lib/jobs').since(c, fresh);
+  C.writeJson(C.configFile(c, path.basename(file)), saved);
   console.log('Config saved: ' + file);
   console.log('Vault: ' + c.vault);
+  if (jobs !== null) console.log('The two weekly jobs: ' + (jobs === 'yes' ? 'on' : 'off'));
   console.log(created.length ? 'Created ' + created.length + ' template files.' :
     'Existing vault preserved; no template files written.');
+  const starter = require('./lib/starter');
+  if (rules === 'yes') starter.renew(c).forEach(l => console.log(l));
+  else if (rules === null && starter.old(c.vault)) console.log('Old starter rules: ' + starter.RULES + ' still has the starter rules of an older version, as they came. ' +
+    'Run this again with --new-rules yes to put the nine new ones in their place; the old page is kept whole in Continuum Archive.');
   let folder = 'Claude Code asks before reading folders outside the one it started in. ' +
     'Start Claude inside the vault, or use --add-dir, to read it without that question.';
   // The allowed-folder answer is about Claude Code's settings, so a Codex setup leaves them alone.
   if (C.host.name() !== 'claude') return c;
   if (allow === 'yes') {
-    try { folder = allowFolder(c); } catch (e) { folder = 'Not added: ' + e.message + '. ' + folder; }
+    try { folder = allowed.allowFolder(c); } catch (e) { folder = 'Not added: ' + e.message + '. ' + folder; }
   }
   console.log(folder);
+  if (jobs !== null) {
+    try { console.log(allowed.allowEditing(c, jobs === 'yes')); } catch (e) { console.log('Claude will ask each time before it changes a note: ' + e.message + '.'); }
+  }
   return c;
 }
 // Codex (--host codex) also writes the hooks file and AGENTS.md, and accepts --hooks and --remove.

@@ -1,6 +1,7 @@
 'use strict';
-// Read-only install check, mainly for Codex: node status.js --host codex. Prints PASS/FAIL lines
-// and never writes anything. Exit code 0 when everything that can be checked passes.
+// Install check: node status.js [--host codex]. Prints PASS/FAIL lines and changes nothing, but for one thing: a
+// change to the rule in Claude's settings that was broken off half way is put right (lib/claude-allow.js settle).
+// Exit code 0 when everything that can be checked passes.
 const fs = require('fs');
 const path = require('path');
 const C = require('./lib/config');
@@ -21,6 +22,7 @@ function trusted(file, total) {
 // Continuum hooks, or when --guided says they are expected; a plugin-route install (none there) is not judged.
 function claudeHooks(expected, say) {
   const K = require('./lib/claude-setup');
+  try { require('./lib/claude-allow').settle(); } catch (e) { say(null, 'the rule for changing notes: cannot tell (' + e.message + ')'); }
   let found;
   try { found = K.inspect(); } catch (e) {
     say(expected ? false : null, 'claude settings ' + K.settingsFile() + ' cannot be read (' + e.message + ')');
@@ -35,6 +37,7 @@ function claudeHooks(expected, say) {
   const missing = scripts.filter(s => !fs.existsSync(C.normalize(s)));
   say(!missing.length, 'claude hooks: ' + found.entries.length + ' Continuum hook(s) in ' + found.file +
     (missing.length ? ', missing script(s): ' + missing.join(', ') : ', every script exists'));
+  if (!missing.length && !found.current) say(false, 'claude hooks: the lines are from another version of Continuum; run setup again');
   const nodes = [...new Set(found.entries.map(h => h.command))];
   const badNode = nodes.filter(n => typeof n !== 'string' || (path.isAbsolute(n) && !fs.existsSync(n)));
   say(!badNode.length, 'claude hooks node: ' + (badNode.length ? 'missing ' + badNode.join(', ') : nodes.join(', ') + (nodes.every(n => path.isAbsolute(n)) ? ' exists' : ' (a name, not a path: not checked)')));
@@ -54,6 +57,7 @@ function check() {
     // Information only: a note over the limit is loaded in part with a notice, so nothing is broken.
     const F = require('./lib/filing');
     try { F.report(c).forEach(line => say(null, line)); } catch (e) { say(null, 'note sizes: cannot tell (' + e.message + ')'); }
+    try { require('./lib/jobs').report(c).forEach(line => say(null, line)); } catch (e) { say(null, 'jobs: cannot tell (' + e.message + ')'); }
     // An unfinished split is broken state (notes may be half moved); a lock left with nothing written is only reported.
     try { F.unfinishedLines(c).forEach(l => say(l.fail ? false : null, l.text)); } catch (e) { say(null, 'split lock: cannot tell (' + e.message + ')'); }
   }

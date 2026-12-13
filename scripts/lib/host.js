@@ -2,7 +2,7 @@
 // Which agent runs this script: "claude" (Claude Code, the default) or "codex" (OpenAI Codex).
 // The Codex hook file passes --host codex on every command; CONTINUUM_HOST=codex does the same
 // for a shell. The flag is taken out of process.argv when this file loads, so every script's own
-// argument parsing (approve, setup, proposal, decision-log) sees exactly what it saw before.
+// argument parsing (approve, setup, jobs, decision-log) sees exactly what it saw before.
 // Hermes Agent (--host hermes) is the third host; its Python adapter starts every script with the flag.
 // Google Antigravity (--host antigravity) is the fourth; scripts/antigravity-hook.js selects it itself.
 const HOSTS = ['claude', 'codex', 'hermes', 'antigravity'];

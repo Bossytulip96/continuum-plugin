@@ -30,7 +30,7 @@ const steps = (vault, hasShortcut) => [
     ' Do not pick the folder named .continuum with a dot in front; that one only holds settings.',
   'Hold Ctrl and press the comma key to open Settings. (Another way: click the round button with your initials at the bottom left, then Settings.) Type hooks in the search box and click Hooks. If that page does not show your notes folder, go back and open the other Hooks result. Click the row with your notes folder. If it says 6 need review, click Trust all. If it only says 6 hooks, they are already trusted from an earlier setup and there is nothing to click.',
   'Go back to the chat screen. Above the message box you should see the name of your notes folder and the words This computer. In a small window you may see two small pictures there instead of the words: a folder and a laptop. If it does not say This computer, click it and pick This computer.',
-  'Type this and send it: What are my standing rules? If the answer lists rules from your notes, Continuum is working.'
+  'Type this and send it: What are my standing rules? If the answer says nine rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)'
 ];
 const STEPS = steps();
 // The steps left after setup in the Claude desktop app (its Code tab). There is no trust step for Claude.
@@ -56,7 +56,7 @@ const claudeSteps = (vault, hasShortcut) => [
       (vault ? ' (If you do not see Continuum Notes there, your notes folder is ' + vault + '.)' : '')) +
     ' Do not pick the folder named .continuum with a dot in front; that one only holds settings.' +
     ' If a box then asks Trust this workspace?, check that it names your notes folder and click Trust workspace.',
-  'Type this and send it: What are my standing rules? If the answer lists rules from your notes, Continuum is working.'
+  'Type this and send it: What are my standing rules? If the answer says nine rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)'
 ];
 const CLAUDE_STEPS = claudeSteps();
 // The steps left after setup in the Antigravity App. There is no trust step: the program folder sits in
@@ -76,7 +76,7 @@ const antigravitySteps = (vault, hasShortcut) => [
     : 'In the left list click Desktop, double-click Continuum Notes, then click Select Folder.' +
       (vault ? ' (If you do not see Continuum Notes there, your notes folder is ' + vault + '.)' : '')) +
     ' Do not pick the folder named .continuum with a dot in front; that one only holds settings. Then click Next.',
-  'A new conversation opens, with the name of your notes folder above the message box. Type this and send it: What are my standing rules? If the answer lists rules from your notes, Continuum is working.'
+  'A new conversation opens, with the name of your notes folder above the message box. Type this and send it: What are my standing rules? If the answer says nine rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)'
 ];
 const ANTIGRAVITY_STEPS = antigravitySteps();
 const stepsFor = (vault, hasShortcut) => { // a Mac has its own words for each app (guided-mac-steps.js)
@@ -189,7 +189,7 @@ function copyPackage() {
   fs.mkdirSync(permanent(), { recursive: true });
   const keep = isAntigravity() ? KEEP.concat(KEEP_ANTIGRAVITY) : KEEP;
   const names = fs.readdirSync(SOURCE).filter(n => keep.includes(n) || /\.(?:cmd|command)$/i.test(n) || /guide/i.test(n));
-  for (const name of names) fs.cpSync(path.join(SOURCE, name), path.join(permanent(), name), { recursive: true, force: true });
+  for (const name of names) require('./guided-copy')(path.join(SOURCE, name), path.join(permanent(), name));
   return true;
 }
 // Antigravity only: takes the program folder out of Antigravity's plugins folder, which is what stops Antigravity
@@ -274,7 +274,7 @@ function verdict(statusOut) {
     else if (/^FAIL vault folder/.test(line)) todo.push('Your notes folder or its START HERE.md file is missing. ' + again + ' and pick your notes folder.');
     else if (/^FAIL claude settings/.test(line)) todo.push('Claude\'s own settings file could not be read, so Continuum could not check its hook lines there. ' +
       'Send the file guided-setup.log from ' + settingsFolder() + ' to whoever gave you Continuum.');
-    else if (/^FAIL claude hooks/.test(line)) todo.push('Claude\'s settings file is missing Continuum\'s hook lines, or they point at a program folder that moved. ' + again + '.');
+    else if (/^FAIL claude hooks/.test(line)) todo.push('Claude\'s settings file is missing Continuum\'s hook lines, or they are from an older version or a program folder that moved. ' + again + '.');
     else if (/^FAIL (plugin manifest|Antigravity hooks: none found)/.test(line)) todo.push('Continuum\'s program folder is missing from Antigravity\'s plugins folder, or it is incomplete. ' + again + '.');
     else if (isAntigravity() && /^FAIL hooks file .* cannot be read/.test(line) && line.includes(require('./antigravity-setup').globalFile())) {
       todo.push('Antigravity\'s own hooks file cannot be read: ' + require('./antigravity-setup').globalFile() + '. Continuum\'s setup file does not write to that file, ' +

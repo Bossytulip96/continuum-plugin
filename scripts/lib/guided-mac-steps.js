@@ -25,7 +25,7 @@ const steps = (vault, hasShortcut) => [
     ' If a box then asks Trust this folder?, check that it names your notes folder and click Trust folder.',
   'Open Settings: in the bar at the very top of the screen click ChatGPT, then Settings. (Another way: hold the Command key and press the comma key.) Type hooks in the search box and click Hooks. If that page does not show your notes folder, go back and open the other Hooks result. Click the row with your notes folder. If it says 6 need review, click Trust all. If it only says 6 hooks, they are already trusted from an earlier setup and there is nothing to click.',
   'Go back to the chat screen. Above the message box you should see the name of your notes folder and the words This computer. In a small window you may see two small pictures there instead of the words: a folder and a laptop. If it does not say This computer, click it and pick This computer.',
-  'Type this and send it: What are my standing rules? If the answer lists rules from your notes, Continuum is working.'
+  'Type this and send it: What are my standing rules? If the answer says nine rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)'
 ];
 // The Claude app, version 6.28899: the bar reads Claude, File, Edit, View, Go, Window, Help, and the Claude menu
 // ends with Quit Claude; at the top left of the window, a speech bubble and </> side by side; + New at the top of
@@ -39,7 +39,7 @@ const claudeSteps = (vault, hasShortcut) => [
   'Click + New at the top of the list on the left. Under the message box it should say This computer; if it says something else, click it and pick This computer. ' +
     'Next to it click Choose folder (if you used a folder before, the button shows that folder\'s name), then click Open folder... ' + folder(vault, hasShortcut) +
     ' If a box then asks Trust this workspace?, check that it names your notes folder and click Trust workspace.',
-  'Type this and send it: What are my standing rules? If the answer lists rules from your notes, Continuum is working.'
+  'Type this and send it: What are my standing rules? If the answer says nine rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)'
 ];
 // The Antigravity App 2.34.0: the bar reads Antigravity, File, Edit, View, Window (no Workspace menu on a Mac), and
 // the Antigravity menu ends with Quit Antigravity; in the list on the left, next to the word Projects, a small
@@ -51,6 +51,6 @@ const antigravitySteps = (vault, hasShortcut) => [
   'If Antigravity is open, quit it and open it again: in the bar at the very top of the screen click Antigravity, then click Quit Antigravity. Then open Antigravity again.',
   'Make your notes folder a project: in the list on the left, next to the word Projects, click the small folder picture with a plus sign, then click New Project, then Add Folder. ' +
     folder(vault, hasShortcut) + ' Then click Next. If your Mac then offers to install the command line developer tools, you can click Cancel: Continuum does not need them.',
-  'The name of your notes folder is now above the message box. Type this and send it: What are my standing rules? If the answer lists rules from your notes, Continuum is working.'
+  'The name of your notes folder is now above the message box. Type this and send it: What are my standing rules? If the answer says nine rules from your notes, Continuum is working. (Notes from an older version keep their own number of rules.)'
 ];
 module.exports = { steps, claudeSteps, antigravitySteps, STEPS: steps(), CLAUDE_STEPS: claudeSteps(), ANTIGRAVITY_STEPS: antigravitySteps() };

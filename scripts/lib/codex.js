@@ -65,11 +65,7 @@ function readState(c, sid) {
   return { prompts: [] };
 }
 function writeState(c, sid, state) {
-  const file = stateFile(c, sid);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(state) + '\n', 'utf8');
-  fs.renameSync(tmp, file);
+  C.writeWhole(stateFile(c, sid), JSON.stringify(state) + '\n');
 }
 
 // The command line the model runs after the person says yes. The model's own shell has no
@@ -88,7 +84,4 @@ function isBackground(input) {
   if (input.hook_event_name === 'SessionStart' && input.source === 'fork') return true;
   return typeof input.prompt === 'string' && BACKGROUND_PROMPT.test(input.prompt);
 }
-// Set by session-start when it loaded the whole Working Agreements note (any host); prompt-route
-// reads and removes it on the next message so that note is not injected twice.
-const fullRulesMarker = (c, sid) => C.configFile(c, 'full-rules', hash(String(sid)).slice(0, 32));
-module.exports = { fullRulesMarker, isBackground, patchOps, claim, readState, writeState, approveLine, hash, DEDUPE_MS };
+module.exports = { isBackground, patchOps, claim, readState, writeState, approveLine, hash, DEDUPE_MS };

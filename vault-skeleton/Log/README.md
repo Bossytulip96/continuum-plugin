@@ -12,4 +12,4 @@ times_used: 0
 
 # Log
 
-Decision records, proposals, the generated index and session digests live here. Keep records dated and preserve history. Do not store secrets or tool outputs.
+Decision records, the generated index and session digests live here. Keep records dated and preserve history. Do not store secrets or tool outputs.

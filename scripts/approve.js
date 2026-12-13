@@ -18,8 +18,7 @@ function approve(c, level, note) {
   const issued = Date.now();
   const expires = issued + config.ttl(c);
   data[level] = { issued, expires, note };
-  fs.mkdirSync(c.configDir, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  config.writeJson(file, data);
   log.append(c, 'action: approval', level, 'approved in chat', note);
   return expires;
 }

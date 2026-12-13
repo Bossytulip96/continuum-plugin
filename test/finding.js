@@ -1,5 +1,5 @@
 'use strict';
-// Finding notes: starter rules 10 to 12, the start text block for folders whose rules do not say it, the two
+// Finding notes: starter rule 7, the start text block for folders whose rules do not say it, the two
 // router lines, and the Codex start-text budget. Every script runs as a real child process against throwaway
 // folders made by setup.
 const assert = require('assert/strict');
@@ -40,51 +40,58 @@ function make(host, name = host) {
     ask: prompt => ctx(hook('prompt-route', { prompt })),
     limit: n => { const c = JSON.parse(fs.readFileSync(config, 'utf8')); const was = c.inject.maxNoteChars; c.inject.maxNoteChars = n; fs.writeFileSync(config, JSON.stringify(c)); return was; } };
   run('setup', [...flag, ...(host === 'hermes' ? ['--hermes-home', path.join(base, 'hermes-home')] : []),
-    '--person', 'Sample Person', '--vault', vault, '--machine', 'sample', '--timezone', 'UTC', '--autonomy', 'ask', '--allow-folder', 'no']);
+    '--person', 'Sample Person', '--vault', vault, '--machine', 'sample', '--timezone', 'UTC', '--autonomy', 'ask', '--allow-folder', 'no', '--jobs', 'yes']);
   return h;
 }
-// A notes folder as an earlier version or another system made it: its own start page and rules, none of the 0.6.1 rules.
+// A notes folder as an earlier version or another system made it: its own start page and rules, without the sentences of starter rule 7.
 function older(h, pageExtra = '') {
   h.write('START HERE.md', fm('', 'start') + '# My own start page\n\nNothing about finding here.\n' + pageExtra);
   h.write('Knowledge/Working Agreements.md', fm('my rules', 'working-agreements') + '# Rules\n\n## Standing rules\n\n1. Be brief.\n2. Ask before sending mail.\n');
 }
 const BLOCK = '[continuum] Finding notes\n\nA note reaches you by its lookup words (when_to_use words in the message: it is loaded for you), by a link from another ' +
-  'note (open it yourself) or by search (no lookup word, nothing loaded: search every note yourself). When the person asks about or refers to something the notes ' +
+  'note (open it yourself) or by search (no lookup word, nothing loaded: search every note yourself, the folder Continuum Archive included). When the person asks about or refers to something the notes ' +
   'may hold, read each note in full and follow its links to the end (a note already read is an end) before you answer or state a fact. Then give the correct answer, or "I could not find a ' +
   'definite answer" with where you looked.';
 const LOADED = '[continuum] Vault notes loaded for this message. Read each one in full, then follow its links and the other places it names ' +
   '(another note, a file, a live system, reading only) to the end of the path before you answer. One note read is not the notes checked.';
 const NONE = '[continuum] No note matched this message, so none was loaded. If it asks about or refers to something the notes may hold, ' +
-  'search every note yourself and read what you find in full before you answer.';
+  'search every note yourself, the folder Continuum Archive included, and read what you find in full before you answer.';
 try {
   const claude = make('claude'); const codex = make('codex'); const hermes = make('hermes');
-  step('starter rules 10, 11 and 12 are in both starter notes, numbered in order, and every host loads them at the start', () => {
+  step('nine starter rules, one line each; rule 7 holds the finding sentences; every host loads them at the start, once', () => {
     const wa = claude.read('Knowledge/Working Agreements.md');
     const page = claude.read('START HERE.md');
-    for (const text of [wa, page]) {
-      const numbers = text.match(/^## Standing rules\s*\r?\n([\s\S]*?)(?=^##\s)/m)[1].split(/\r?\n/).map(l => (l.match(/^(\d+)\.\s/) || [])[1]).filter(Boolean);
-      assert.deepEqual(numbers, Array.from({ length: 12 }, (_, i) => String(i + 1)));
-    }
-    assert.match(wa, /^10\. Read the whole note, then follow its links and the other places it names \(a note, a file, a live system, reading only\) to the end before answering; .*One note read is not the notes checked\. When no note was loaded and the person asks about or refers to something the notes may hold, search every note\.\r?$/m);
-    assert.match(wa, /^11\. Check every place that holds the answer before stating a fact: .*Then give the correct answer, or "I could not find a definite answer" with where you looked\.\r?$/m);
-    assert.match(wa, /^12\. Ask one direct question at a time, in one line, in the message itself, .*Reasons come only when the person asks\. .*never left as a statement\.\r?$/m);
-    assert.match(page, /^10\. Read the whole note and follow its links to the end before answering\.\r?$/m);
-    assert.match(page, /^11\. Check every place before stating a fact; when it is not there, say "I could not find a definite answer"\.\r?$/m);
-    assert.match(page, /^12\. Ask one direct question at a time, in the message itself\.\r?$/m);
-    assert.match(page, /A message with none of the phrases loads nothing; Claude then searches the notes itself\./);
+    const section = wa.match(/^## Standing rules\s*\r?\n([\s\S]*?)(?=^##\s)/m)[1].split(/\r?\n/).filter(Boolean);
+    assert.deepEqual(section.map(l => (l.match(/^(\d+)\.\s/) || [])[1]), Array.from({ length: 9 }, (_, i) => String(i + 1)));
+    assert.match(wa, /^7\. I check before I say it: .*One note read is not the notes checked: when no note was loaded, I search every note, the folder Continuum Archive included, .*"I could not find a definite answer" and where I looked\..*\r?$/m);
+    assert.match(wa, /^6\. .*how many things are left, like "2 things left to do", with the real number, and the list\./m);
+    assert.match(wa, /^8\. .*when the weekly update is on, I fix old facts and merge repeats every week, without asking you each time\./m);
+    assert.match(wa, /^9\. .*For notes Continuum does that by itself, with a dated copy before every change with the file tools, so I make none\./m);
+    for (const gone of [/4 things/, /bottom line/i, /say back the principle/i, /proposal/i, /\bsplit\b/i]) { assert.doesNotMatch(wa, gone); assert.doesNotMatch(page, gone); }
+    assert(!/^## Standing rules/m.test(page) && page.includes('[[Working Agreements]]'), 'the start page points to the rules and does not repeat them');
+    assert.match(page, /A message with none of the phrases loads nothing; the assistant then searches the notes itself\./);
     for (const h of [claude, codex, hermes]) {
-      assert.match(h.start(), /\[continuum\] Standing rules\n\n1\. Plan[\s\S]*\n\n10\. Read the whole note, then follow[\s\S]*\n\n11\. Check every place that holds[\s\S]*\n\n12\. Ask one direct question/, h.host);
+      const text = h.start();
+      assert.match(text, /\[continuum\] Standing rules\n\n1\. How I answer you \("I" is the assistant, "you" is Sample Person\)[\s\S]*\n\n7\. I check before I say it[\s\S]*\n\n9\. Nothing gets lost/, h.host);
+      assert(text.includes('\n\n(Asked for the standing rules: say that there are nine and that they are in Knowledge/Working Agreements.md, and name each in a few words, in as many lines as that takes.)'), h.host);
+      assert.equal(text.split('How I answer you').length, 2, h.host + ': the rules are in the start text once');
     }
   });
-  step('a folder whose rules carry rules 10 and 11 gets no second copy; take either rule out and the block opens the start text', () => {
+  step('the start text names the notes folder on Claude, Hermes and Antigravity, and who keeps the copies', () => {
+    const kept = 'Continuum itself keeps a dated copy of a note before every change with the file tools; make none yourself.';
+    assert(claude.start().includes('\n\n[continuum] Notes folder\n\nYour notes are in ' + claude.vault + ' and nowhere else, so look for a note only there. ' + kept + '\n\n[continuum] Standing rules'));
+    for (const h of [hermes, make('antigravity')]) { const text = h.start(); assert(text.includes('Your Continuum notes are in this folder:\n' + h.vault) && text.includes(kept), h.host); }
+    assert(codex.start().includes('Continuum makes the copy in .backups, before every change, and writes the log.'));
+  });
+  step('a folder whose rules carry the two sentences gets no second copy; take either out and the block opens the start text', () => {
     for (const h of [claude, codex, hermes]) {
       assert(!h.start().includes('[continuum] Finding notes'), h.host + ': the starter rules already say it');
       assert(h.start().startsWith('[continuum] Start page'), h.host);
     }
     const wa = claude.read('Knowledge/Working Agreements.md');
-    for (const gone of [/^10\. .*\r?\n/m, /^11\. .*\r?\n/m]) {
+    for (const gone of [/One note read is not the notes checked/, /I could not find a definite answer/]) {
       claude.write('Knowledge/Working Agreements.md', wa.replace(gone, ''));
-      assert(claude.start().startsWith(BLOCK + '\n\n[continuum] Start page'), 'a rule removed by the person (' + gone + '): the block is back');
+      assert(claude.start().startsWith(BLOCK + '\n\n[continuum] Start page'), 'a sentence removed by the person (' + gone + '): the block is back');
     }
     claude.write('Knowledge/Working Agreements.md', wa);
   });
@@ -93,10 +100,10 @@ try {
       older(h);
       const text = h.start();
       assert(text.startsWith(BLOCK + '\n\n[continuum] Start page\n\n'), h.host + ': ' + text.slice(0, 160));
-      assert(text.includes('# My own start page') && text.includes('[continuum] Standing rules\n\n1. Be brief.\n\n2. Ask before sending mail.'));
+      assert(text.includes('# My own start page') && text.includes('[continuum] Standing rules\n\n1. Be brief.\n\n2. Ask before sending mail.\n\n(Asked for the standing rules: say that there are two and that'));
       assert.equal(text.split('[continuum] Finding notes').length, 2, 'once');
-      assert(!/\n10\. Read the whole note/.test(text), 'no starter rule is written into a folder that has its own');
-      assert(BLOCK.length < 600, 'the block stays short: ' + BLOCK.length);
+      assert(!/\n7\. I check before I say it/.test(text), 'no starter rule is written into a folder that has its own');
+      assert(BLOCK.length < 650, 'the block stays short: ' + BLOCK.length);
     }
   });
   step('rules kept in another layout (the whole note loads): the block shows unless that note says it', () => {
@@ -109,12 +116,12 @@ try {
     h.write('Knowledge/Working Agreements.md', fm('my rules', 'working-agreements') + '# Rules\n\n## 1. Check first\n\nOne note read is not the notes checked. Say "I could not find a definite answer" and where you looked.\n');
     assert(!h.start().includes('[continuum] Finding notes'));
   });
-  step('a too-large line still comes first, then the block, then the start page', () => {
+  step('a line about long notes still comes first, then the block, then the start page', () => {
     const h = make('claude', 'large');
-    older(h, '\n## Extra\n\n' + 'more words on a line\n'.repeat(60));
+    older(h, '\n## Extra\n\n' + 'more words on a line\n'.repeat(200));
     h.limit(600);
     const text = h.start();
-    assert(text.startsWith('[continuum] Notes too large to load whole: ') && text.split('\n')[0].includes('START HERE.md ('), text.slice(0, 300));
+    assert(text.startsWith('[continuum] Notes that have grown long: ') && text.split('\n')[0].includes('START HERE.md ('), text.slice(0, 300));
     assert(text.indexOf(BLOCK) > 0 && text.indexOf(BLOCK) < text.indexOf('[continuum] Start page'));
   });
   step('routed notes come under the line that says to read each in full and follow its links, on every host', () => {
@@ -158,12 +165,14 @@ try {
     const text = fresh.start();
     assert(text.includes('[continuum] Recent sessions (metadata only)') && text.length > bare.length + 600, 'five session lines are in the start text');
     assert(!text.includes('Codex loads only the first'), 'no cut line on a fresh folder');
-    assert(text.length <= codexLimit - 1200, 'fresh Codex start text with five sessions is ' + text.length + ' of ' + codexLimit + '; at least 1200 must stay free');
+    // Counted as if the plugin sat in a long folder (150 characters), so a short path on this computer hides nothing.
+    const counted = text.length + (text.split(root).length - 1) * Math.max(0, 150 - root.length);
+    assert(counted <= codexLimit - 1200, 'fresh Codex start text with five sessions is ' + counted + ' of ' + codexLimit + '; at least 1200 must stay free');
     assert(text.indexOf('[continuum] Chat approval') > 0 && text.endsWith('loaded in this chat.'), 'the last block is whole');
     const status = fresh.run('status', ['--host', 'codex'], undefined, null).stdout;
-    assert.match(status, /note sizes \(load limit 25000 characters\): none over the limit or close to it/);
+    assert.match(status, /note sizes \(limit 25000 characters\): none over the limit or close to it/);
     assert(!/codex start text:/.test(status), 'status does not report a start text over the limit');
-    console.log('     codex fresh start text: ' + bare.length + ' of ' + codexLimit + ' characters; with five sessions: ' + text.length);
+    console.log('     codex fresh start text: ' + bare.length + ' of ' + codexLimit + ' characters; with five sessions: ' + text.length + ', and ' + counted + ' in a long folder');
   });
   step('codex: when an older folder\'s start text is over the limit, the block is whole inside the part Codex keeps', () => {
     const h = make('codex', 'codex-over');
@@ -180,7 +189,7 @@ try {
       assert(!h.start().includes('[continuum] Finding notes'), host + ': fits, so the rules carry it');
       h.write('START HERE.md', h.read('START HERE.md') + '\n## My own section\n\n' + 'a line of ordinary words the person added\n'.repeat(160));
       const text = h.start();
-      assert(text.length > 10000 && /\n10\. Read the whole note, then follow/.test(text), host + ': over 10,000 characters, the rules still loaded further down');
+      assert(text.length > 10000 && /\n7\. I check before I say it/.test(text), host + ': over 10,000 characters, the rules still loaded further down');
       assert(text.slice(0, 10000).includes(BLOCK + '\n\n[continuum] Start page'), host + ': the block is whole inside the first 10,000 characters');
       assert.equal(text.split('[continuum] Finding notes').length, 2);
       if (host === 'codex') assert.match(text, /^\[continuum\] This start text is \d+ characters and Codex loads only the first 10000/);
@@ -191,7 +200,7 @@ try {
     const agents = codex.read('AGENTS.md');
     assert.match(agents, /read each loaded note in full, then follow its links and the other places it names \(reading only\) to the end of the path before answering/);
     assert.match(agents, /^- Finding: check every place that holds the answer before stating a fact\./m);
-    assert.match(agents, /^B\. Route: .*in full\. Follow their links.*\(reading only\).*search every note\. Then give the correct answer, or "I could not find a definite answer" with where you looked\.\r?$/m);
+    assert.match(agents, /^B\. Route: .*in full\. Follow their links.*\(reading only\).*search every note, the folder `Continuum Archive` included\. Then give the correct answer, or "I could not find a definite answer" with where you looked\.\r?$/m);
   });
   console.log('PASS finding: ' + checks + ' groups');
 } catch (error) {

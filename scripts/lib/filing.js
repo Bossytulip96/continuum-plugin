@@ -1,22 +1,26 @@
 'use strict';
-// Filing: no note is ever cut silently, and a note that has grown too large is raised with the person
-// so it can be split into a short main note with subject notes (scripts/split-note.js), word for word.
+// Filing: no note is ever cut silently. A note that has grown too large becomes one short page that holds only what
+// is true now, and its whole original is kept in Continuum Archive (scripts/archive-note.js makes and checks the copy).
 const fs = require('fs');
-const path = require('path');
 const C = require('./config');
 const V = require('./vault');
 
-// The split command as the assistant should run it on this host (the host flag picks the config file).
-function command(mode = '--dry-run <plan.json>') {
-  return 'node "' + C.pluginPath('scripts', 'split-note.js') + '"' +
-    (C.host.name() === 'claude' ? '' : ' --host ' + C.host.name()) + ' ' + mode;
+const PAGE = 9000; // a short page fits in one hook part on Claude, and in one message on every host
+// A command of this package as the assistant should run it on this host (the host flag picks the config file).
+const script = (name, args) => 'node "' + C.pluginPath('scripts', name) + '"' +
+  (C.host.name() === 'claude' ? '' : ' --host ' + C.host.name()) + ' ' + args;
+const command = (mode = '--dry-run <plan.json>') => script('split-note.js', mode);
+// The steps of a starter skill note: the person's own copy when there is one, else the one in this package, because
+// an existing notes folder never gets new starter notes.
+function steps(c, name) {
+  const own = c && C.vaultPath(c, 'Knowledge', 'Skills', name + '.md');
+  return own && fs.existsSync(own) ? own : C.pluginPath('vault-skeleton', 'Knowledge', 'Skills', name + '.md');
 }
 function notice(total, kept, rel) {
   return '[continuum] This note is ' + total + ' characters and only the first ' + kept + ' were loaded. ' +
     'The rest is in the file ' + rel + '. Read the whole file yourself before relying on it. ' +
-    'Tell the person this note has grown too large and offer to split it into a main note with subject notes: ' +
-    'dry run first with ' + command() + ', then the real split only after their yes. ' +
-    'Never shorten or summarize a note to make it fit.';
+    'It needs a short page: the steps are in ' + steps(null, 'Make a short page') + '. ' +
+    'Never shorten a note before its whole original is in ' + V.ARCHIVE + '.';
 }
 // Code fences, CommonMark style: an opener is 3 or more backticks or tildes (a backtick opener's info string has no
 // backtick); only the same character, at least as many, with nothing after, closes it. inside[i]: fence line or within.
@@ -84,7 +88,7 @@ function sizes(c, entries = V.list(c)) {
 }
 // The status section, one line each; "none" when clean.
 function report(c, rows = sizes(c)) {
-  const head = 'note sizes (load limit ' + c.inject.maxNoteChars + ' characters): ';
+  const head = 'note sizes (limit ' + c.inject.maxNoteChars + ' characters): ';
   const lines = !rows.length ? [head + 'none over the limit or close to it']
     : [head + rows.filter(r => r.state === 'over').length + ' over, ' + rows.filter(r => r.state === 'close').length + ' close'].concat(
       rows.map(r => (r.state === 'over' ? 'over the limit: ' : 'close to the limit: ') + r.rel + ', ' + r.chars + ' characters (' + r.pct + '%)'));
@@ -92,31 +96,26 @@ function report(c, rows = sizes(c)) {
   if (codex) lines.push('codex start text: ' + codex.chars + ' characters, Codex loads only the first ' + codex.limit + ' (largest part: ' + codex.rel + ')');
   return lines;
 }
+// The start page and the rules are the person's own words: they are shortened only with the person.
+const theirs = (c, rel) => rel === c.inject.startPage || rel === 'Knowledge/Working Agreements.md';
 // The session-start line, only when a loadable note is over the limit.
 function startLine(c, rows) {
   const over = rows.filter(r => r.state === 'over');
   if (!over.length) return null;
-  return '[continuum] Notes too large to load whole: ' + over.slice(0, 3).map(r => r.rel + ' (' + r.chars + ' characters)').join(', ') +
-    (over.length > 3 ? ' and ' + (over.length - 3) + ' more' : '') + '; the load limit is ' + c.inject.maxNoteChars +
-    '. Tell the person and offer to split each into a short main note with subject notes, moved word for word: run ' +
-    command() + ' first and show the numbers, and run it without --dry-run only after their yes. Never shorten or summarize a note to make it fit.';
-}
-// One split proposal per close-or-over note (and, on Codex, for the larger part of an over-budget start text);
-// the proposal store refuses a second open one for the same note.
-function propose(c, P, rows = sizes(c)) {
-  const wanted = rows.map(r => ({ rel: r.rel, name: r.name, evidence: r.chars + ' characters, ' + r.pct + '% of the load limit of ' +
-    c.inject.maxNoteChars + (r.state === 'over' ? ' (over: only the start loads)' : '') }));
-  const codex = codexStart(c);
-  if (codex && !wanted.some(w => w.rel === codex.rel)) {
-    wanted.push({ rel: codex.rel, name: path.basename(codex.rel, '.md'), evidence: 'Codex start text ' + codex.chars + ' characters; Codex loads only the first ' + codex.limit });
+  const own = over.filter(r => theirs(c, r.rel));
+  const rest = over.filter(r => !theirs(c, r.rel));
+  const how = [];
+  if (rest.length) {
+    how.push(C.jobs(c).memory ? 'The weekly memory update makes a short page of each' + (own.length ? ' other note' : '') + (C.host.name() === 'claude' ? '.' : '; until then read such a note from its file.')
+      : 'Tell the person in one line that these notes need a short page, and make it when they say so; the steps are in ' + steps(c, 'Make a short page') + '.');
   }
-  const made = [];
-  for (const w of wanted) {
-    const row = P.add(c, { kind: 'split', subject: w.rel, evidence: w.evidence, situation: w.name,
-      proposal: 'Split this note into a short main note with subject notes, moved word for word (dry run first, then the person\'s yes)' });
-    if (row) made.push(row);
+  if (own.length) {
+    how.push('Tell the person in one line that ' + own.map(r => r.name).join(' and ') + (own.length > 1 ? ' have' : ' has') +
+      ' grown too large; only they decide what goes. Copy it whole first with ' + script('archive-note.js', '"' + own[0].rel + '"') + '.');
   }
-  return made;
+  // On Claude a note arrives whole up to about 88,000 characters (lib/parts.js); long is still long.
+  return '[continuum] ' + (C.host.name() === 'claude' ? 'Notes that have grown long: ' : 'Notes too large to load whole: ') + over.slice(0, 3).map(r => r.rel + ' (' + r.chars + ' characters)').join(', ') +
+    (over.length > 3 ? ' and ' + (over.length - 3) + ' more' : '') + (C.host.name() === 'claude' ? '; a note counts as long from ' + c.inject.maxNoteChars + ' characters on. ' : '; the load limit is ' + c.inject.maxNoteChars + '. ') + how.join(' ');
 }
 // Shell text -> commands -> words, with quotes taken off, comments dropped, and ; && || | & and line breaks between commands.
 function commands(text) {
@@ -177,8 +176,9 @@ function codexLimit(c) {
 function codexLine(c, length) {
   const limit = codexLimit(c);
   const make = n => '[continuum] This start text is ' + n + ' characters and Codex loads only the first ' + limit + ', so the end is missing. ' +
-    'Read START HERE.md and Knowledge/Working Agreements.md from the notes folder yourself before answering. Tell the person the ' +
-    'start page or the rules have grown too large for Codex and offer to split them: ' + command() + ' first, the real split only after their yes.';
+    'Read START HERE.md and Knowledge/Working Agreements.md from the notes folder yourself before answering. Tell the person in one line ' +
+    'that the start page or the rules have grown too large for Codex; only they decide what goes, and the whole copy comes first: ' +
+    script('archive-note.js', '"' + c.inject.startPage + '"') + '.';
   if (length <= limit) return null;
   let line = make(length);
   for (let i = 0; i < 2; i++) line = make(length + line.length + 2);
@@ -187,7 +187,7 @@ function codexLine(c, length) {
 // On Codex only: the start text Continuum would emit, measured, with the larger of the start page and the rules.
 function codexStart(c) {
   if (!C.host.isCodex()) return null;
-  const text = require('../session-start').build(c).join('\n\n');
+  const text = require('../session-start').textOf(c);
   const limit = codexLimit(c);
   const line = codexLine(c, text.length);
   if (!line) return null;
@@ -195,5 +195,5 @@ function codexStart(c) {
   const rel = size(c.inject.startPage) >= size('Knowledge/Working Agreements.md') ? c.inject.startPage : 'Knowledge/Working Agreements.md';
   return { chars: text.length + line.length + 2, limit, rel };
 }
-module.exports = { command, notice, fences, fit, agreements, sizes, report, startLine, propose, commands, realSplit, routable,
+module.exports = { PAGE, script, command, steps, theirs, notice, fences, fit, agreements, sizes, report, startLine, commands, realSplit, routable,
   unfinishedLines, codexLimit, codexLine, codexStart };

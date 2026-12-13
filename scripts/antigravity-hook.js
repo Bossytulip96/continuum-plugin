@@ -26,7 +26,7 @@ async function handle(raw, c) {
   if (event === 'Stop') {
     const input = A.toInternal('Stop', raw);
     // Through the from-inputs digest path; the answer is always {} so the stop is never held back.
-    require('./session-digest').digest(input, c);
+    try { require('./session-digest').digest(input, c); } finally { require('./lib/jobs').afterReply(c); }
     return {};
   }
   if (event === 'PreInvocation') {

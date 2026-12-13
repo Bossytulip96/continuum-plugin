@@ -34,7 +34,7 @@ function step(name, fn) { const env = fresh(); try { fn(env); } finally { fs.rmS
   checks++; console.log('PASS antigravity-guided ' + checks + ': ' + name); }
 const perm = () => path.join(temp, '.gemini', 'config', 'plugins', 'continuum');
 const notes = () => MAC ? path.join(temp, 'Continuum') : path.join(temp, 'Documents', 'Continuum');
-const answers = ['Sample Person', '', '', '', ''];
+const answers = ['Sample Person', '', '', '', '', ''];
 try {
   step('happy path with every default: the program folder is a plugin in Antigravity\'s plugins folder, config, notes, shortcut, three steps, and its hook runs', env => {
     const r = guided(env, answers);
@@ -77,7 +77,7 @@ try {
   step('--check: Everything is in place; a damaged hooks file, a missing program folder and a double install are each named in plain words', env => {
     guided(env, answers);
     let r = guided(env, [], ['--check']);
-    assert.equal(r.stdout.trim(), 'Everything is in place.');
+    assert.match(r.stdout, /^Everything is in place\.\n\nThe jobs that look after your notes:\n(?: {2}- .+\n){4}$/);
     const setup = spawnSync(process.execPath, [path.join(perm(), 'scripts', 'setup.js'), '--host', 'antigravity', '--person', 'Sample Person', '--vault', notes(),
       '--machine', 'sample', '--timezone', 'UTC', '--autonomy', 'ask', '--hooks', 'global'], { env, encoding: 'utf8', timeout: 30000 });
     assert.equal(setup.status, 0, setup.stdout + setup.stderr);
@@ -117,7 +117,7 @@ try {
     assert.deepEqual(fs.readdirSync(perm()), ['mine.txt']);
   });
   step('setup refuses a notes folder inside the program folder and takes the next answer; a program folder that holds other files is left alone', env => {
-    let r = guided(env, ['Sample Person', path.join(perm(), 'Notes'), '', '', '', '']);
+    let r = guided(env, ['Sample Person', path.join(perm(), 'Notes'), '', '', '', '', '']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /That folder belongs to Continuum's own program or settings\. Please pick a different folder for your notes\./);
     assert(fs.existsSync(path.join(notes(), 'START HERE.md')) && !fs.existsSync(path.join(perm(), 'Notes')));

@@ -84,7 +84,7 @@ try {
     const logs = tree(path.join(vault, 'Log')).filter(f => path.basename(f).startsWith('decisions-'));
     assert.equal(logs.map(f => fs.readFileSync(f, 'utf8')).join('').split('correction (candidate)').length, 2);
     // A new message with other text counts again; a stale claim of the same text is taken over.
-    hook('prompt-route', { prompt: 'green gadget please' });
+    hook('prompt-route', { session_id: 'thr_later', prompt: 'green gadget please' });
     assert.equal(V.readFm(fs.readFileSync(path.join(vault, 'Knowledge', 'Codex Topic.md'), 'utf8')).times_used, '2');
     process.env.CONTINUUM_CONFIG = path.join(configDir, 'config.json');
     const c = require('../scripts/lib/config').load();
