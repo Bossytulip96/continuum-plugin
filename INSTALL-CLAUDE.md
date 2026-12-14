@@ -89,9 +89,11 @@ What ran on a real Mac (macOS 14 on an Intel Mac, Node.js 26 from the macOS Inst
 - In the app: Claude > Quit Claude in the bar at the top of the screen; the folder window is titled "Select folder" and ends with Cancel and Open; after Open the app asked "Trust this workspace?" (Cancel, Trust workspace). The first answer to "What are my standing rules?" listed the 12 standing rules that version started with (0.9.0 starts with nine).
 - Asked to delete a note, the app showed "Allow Claude to run this command?" (Deny, Allow once) with a text that starts with `[continuum]` before anything was deleted, and a copy of the note was kept under `.backups` in the vault before the delete.
 - `Continuum Check for Claude.command`, started from Terminal, said "Everything is in place." `Continuum Remove for Claude.command`, after YES, took Continuum's hook lines out of Claude's settings file; Check then named what was missing and said to run the setup file again.
+- Version 0.9.0 ran in the app on the same Mac on 2026-12-13, as an update from 0.8.0: the nine rules, the notes in parts, the weekly memory update, and the question before a delete.
 
 Not tested on a Mac:
 
 - A Mac with an Apple chip, and macOS 15 or later. Node.js itself asks for macOS 13.5 or later.
-- Version 0.9.0: the notes in parts, the jobs and the rule for the notes folder have not been run in the app on a Mac yet.
+- Version 0.9.1 (the new wording of the rules and the update from 0.9.0).
+- With 0.9.0: the weekly move of old files to Continuum Archive, and the rule for the notes folder. No Mac run of these is recorded.
 - The plugin route on this page (the local test, the marketplace install, the setup skill): no Mac run of these is recorded; the Mac test used the guided setup.

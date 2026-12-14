@@ -1,6 +1,6 @@
 'use strict';
 // The starter pages of an older version, still exactly as they came: setup may put the new ones in their place, on the
-// person's yes (--new-rules yes). starter-before.json holds a digest of each whole page of every release before 0.9.0,
+// person's yes (--new-rules yes). starter-before.json holds a digest of each whole page of every release before this one,
 // without what setup filled in (name, computer, date) and without the two fields that count its use. Any other
 // difference, one word anywhere, makes a page the person's own: it is not touched, and for the rules page the person is
 // not asked either. The old pages are first kept whole in Continuum Archive.
@@ -42,7 +42,8 @@ function renew(c) {
     const was = fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0);
     const text = was.toString('utf8');
     if (!was.length) { lines.push(name + ' is not in the notes folder, so there was nothing to renew there.'); continue; }
-    if (!untouched(text, name)) { lines.push(name + ' has something of your own in it, so it was left as it is, with its old list of rules. The rules that count are in ' + RULES + '.'); continue; }
+    if (digest(bare(text)) === digest(fs.readFileSync(C.pluginPath('vault-skeleton', name), 'utf8'))) continue; // the same page as in this version
+    if (!untouched(text, name)) { lines.push(name + ' has something of your own in it, so it was left as it is' + (/^\d+\. /m.test(text) ? ', with its old list of rules' : '') + '. The rules that count are in ' + RULES + '.'); continue; }
     const copy = A.copyNote(c, name);
     const fm = V.readFm(text) || {};
     let page = V.setFm(filled(name), { last_used: fm.last_used || '', times_used: Number(fm.times_used) || 0 });

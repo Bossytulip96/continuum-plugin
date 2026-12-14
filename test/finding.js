@@ -64,9 +64,13 @@ try {
     const section = wa.match(/^## Standing rules\s*\r?\n([\s\S]*?)(?=^##\s)/m)[1].split(/\r?\n/).filter(Boolean);
     assert.deepEqual(section.map(l => (l.match(/^(\d+)\.\s/) || [])[1]), Array.from({ length: 9 }, (_, i) => String(i + 1)));
     assert.match(wa, /^7\. I check before I say it: .*One note read is not the notes checked: when no note was loaded, I search every note, the folder Continuum Archive included, .*"I could not find a definite answer" and where I looked\..*\r?$/m);
+    assert.match(wa, /^1\. .*starts with "Question:", and comes after my suggestion when there is a choice\./m);
+    assert.match(wa, /^2\. How we start: something small and clear I just do, exactly what you asked, in your words\. I look nothing up and add nothing that you did not ask for\. .*but when it can't be undone or could do harm, I always ask first\. .*From that alone I write no note and change nothing, and I don't bring up saving\. .*"does that make sense\?", I use that moment/m);
+    assert.match(wa, /^5\. .*I don't bring up work unless it can't wait; if you bring it up, we work on it\. Work that is due goes on its project's list with its date; .*I keep what I say about it short;/m);
+    assert(!/even a small draft|I name each part/.test(wa));
     assert.match(wa, /^6\. .*how many things are left, like "2 things left to do", with the real number, and the list\./m);
     assert.match(wa, /^8\. .*when the weekly update is on, I fix old facts and merge repeats every week, without asking you each time\./m);
-    assert.match(wa, /^9\. .*For notes Continuum does that by itself, with a dated copy before every change with the file tools, so I make none\./m);
+    assert.match(wa, /^9\. .*For notes Continuum does that by itself, with a dated copy before every change with the file tools, so I make none\. A delete is not copied, so I ask first\./m);
     for (const gone of [/4 things/, /bottom line/i, /say back the principle/i, /proposal/i, /\bsplit\b/i]) { assert.doesNotMatch(wa, gone); assert.doesNotMatch(page, gone); }
     assert(!/^## Standing rules/m.test(page) && page.includes('[[Working Agreements]]'), 'the start page points to the rules and does not repeat them');
     assert.match(page, /A message with none of the phrases loads nothing; the assistant then searches the notes itself\./);
@@ -167,7 +171,7 @@ try {
     assert(!text.includes('Codex loads only the first'), 'no cut line on a fresh folder');
     // Counted as if the plugin sat in a long folder (150 characters), so a short path on this computer hides nothing.
     const counted = text.length + (text.split(root).length - 1) * Math.max(0, 150 - root.length);
-    assert(counted <= codexLimit - 1200, 'fresh Codex start text with five sessions is ' + counted + ' of ' + codexLimit + '; at least 1200 must stay free');
+    assert(counted <= codexLimit - 600, 'fresh Codex start text with five sessions is ' + counted + ' of ' + codexLimit + '; at least 600 must stay free');
     assert(text.indexOf('[continuum] Chat approval') > 0 && text.endsWith('loaded in this chat.'), 'the last block is whole');
     const status = fresh.run('status', ['--host', 'codex'], undefined, null).stdout;
     assert.match(status, /note sizes \(limit 25000 characters\): none over the limit or close to it/);

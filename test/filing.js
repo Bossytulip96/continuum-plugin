@@ -133,9 +133,12 @@ try {
     const small = ctx(hook('prompt-route', { prompt: 'small topic please' }));
     assert(small.includes('SMALL BODY') && !small.includes('[continuum] This note is'));
   });
+  let starterRules = '';
   step('status and consolidate --status list over and close notes with size and percent', () => {
     const near = read('Knowledge/Near.md').length;
     assert(near >= 4000 && near <= 5000, 'fixture is close: ' + near);
+    starterRules = read('Knowledge/Working Agreements.md'); // over 4,000 characters themselves: a short page while the sizes are counted, so only Big and Near count
+    write('Knowledge/Working Agreements.md', fm('working agreements', 'working-agreements') + '# Rules\n\n## Standing rules\n\n1. Be brief.\n');
     const out = run('status').stdout;
     assert.match(out, /INFO over the limit: Knowledge\/Big\.md, \d+ characters \(\d+%\)/);
     assert.match(out, new RegExp('INFO close to the limit: Knowledge/Near\\.md, ' + near + ' characters \\(' + Math.round(near / 50) + '%\\)'));
@@ -153,6 +156,7 @@ try {
     run('jobs', ['--off', 'memory']);
     assert.match(line(), /Tell the person in one line that these notes need a short page, and make it when they say so; the steps are in .*Make a short page\.md\.$/);
     run('jobs', ['--on', 'memory']);
+    write('Knowledge/Working Agreements.md', starterRules);
   });
   // A note with ## sections, a ### subsection and long dated top-level entries; one line appears twice on purpose.
   const ledger = fm('ledger', 'ledger') + '# Ledger\n\nIntro that stays.\n\n## Billing\n\nInvoices go out monthly.\nSame line.\n\n### Billing detail\n\n' +

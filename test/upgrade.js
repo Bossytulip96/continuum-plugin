@@ -126,11 +126,25 @@ try {
     assert.equal(ask('yes').permissionDecision, 'ask'); assert.equal(ask('no').permissionDecision, undefined);
   });
   const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  const page090 = git('show', 'v0.9.0:vault-skeleton/' + RULES); const start090 = git('show', 'v0.9.0:vault-skeleton/START HERE.md');
+  if (git('rev-parse', '--verify', 'v0.9.0').status !== 0) console.log('SKIP upgrade: the way from 0.9.0, the tag v0.9.0 is not in this folder');
+  else step('untouched rules of 0.9.0: the question comes, yes puts the new wording in place, and a start page that did not change is left alone', () => {
+    assert.equal(page090.status, 0, page090.stderr); assert.equal(start090.status, 0, start090.stderr);
+    const h = make((text, name) => (name === RULES ? fill(page090.stdout.replace(/\r\n/g, '\n')) : name === 'START HERE.md' ? fill(start090.stdout.replace(/\r\n/g, '\n')) : text));
+    const was = both(h);
+    assert.match(h.setup(), /^Old starter rules:/m);
+    const out = h.setup('--new-rules', 'yes');
+    assert.match(out, /^The 9 new rules are in /m); assert(!/START HERE\.md/.test(out), out);
+    assert.match(h.read(RULES), /^2\. How we start: something small and clear I just do/m); assert.equal(h.archived(RULES), was[0]); assert.equal(h.read('START HERE.md'), was[1]);
+    assert(!fs.existsSync(h.p('Continuum Archive/START HERE up to ' + today + '.md')), 'no copy of a page that did not change');
+    assert(!/Old starter rules/.test(h.setup()));
+  });
   const commits = git('log', '--format=%H', 'v0.8.2', '--', 'vault-skeleton');
   if (commits.status !== 0 || !commits.stdout.trim()) console.log('SKIP upgrade: the starter rules of every release, this folder has no git history');
-  else step('the starter rules of every release from 0.1.0 to 0.8.2 are known', () => {
+  else step('the starter rules of every release from 0.1.0 to 0.9.0 are known', () => {
     const S = require('../scripts/lib/starter'); const known = require('../scripts/lib/starter-before.json');
-    const list = commits.stdout.trim().split('\n');
+    const list = [...commits.stdout.trim().split('\n'), 'v0.9.0']; // between those two only the released page counts
+    assert.equal(git('rev-parse', '--verify', 'v0.9.0').status, 0, 'the tag v0.9.0 is here');
     for (const rev of list) for (const name of [S.RULES, S.START, S.SPLIT]) {
       const page = git('show', rev + ':vault-skeleton/' + name);
       if (page.status === 0) assert(known[name].includes(S.digest(page.stdout)), rev + ' ' + name);
